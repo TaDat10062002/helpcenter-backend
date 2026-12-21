@@ -70,7 +70,28 @@ describe('Tenant scope of /tenant/users (in-memory database)', () => {
     return row;
   };
   const db: Row = {
-    $queryRaw: async () => [],
+    // Answers the bulk restore admission reads; locks return nothing.
+    $queryRaw: async (query?: { text?: string; values?: string[] }) => {
+      const text = query?.text ?? '';
+      const ids = query?.values ?? [];
+      if (text.includes('"max_users"'))
+        return ids.map((id) => ({ tenant_id: id, max_users: 10 }));
+      if (text.includes('"has_admin"'))
+        return ids.map((id) => ({
+          id,
+          tenant_status: 'ACTIVE',
+          registration_status: 'ACTIVE',
+          used: users.filter((u) => u.tenant_id === id && u.status !== 'DELETED')
+            .length,
+          has_admin: users.some(
+            (u) =>
+              u.tenant_id === id &&
+              u.status === 'ACTIVE' &&
+              u.roles?.code === 'ADMIN',
+          ),
+        }));
+      return [];
+    },
     $transaction: async (work: any) =>
       Array.isArray(work) ? Promise.all(work) : work(db),
     users: {

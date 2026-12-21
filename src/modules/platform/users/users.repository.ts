@@ -255,25 +255,99 @@ export class UsersRepository {
     return this.transaction(async (tx) => {
       const current = await this.lockBulkUsers(tx, scope, ids);
       for (const row of current) this.checkStatus(row, true);
-      // Each write is visible to the next check in this transaction, so users
-      // in the same batch compete for capacity and the ACTIVE ADMIN slot too.
+      const tenants = await this.loadBulkAdmission(tx, [
+        ...new Set(current.map((row) => row.tenant_id!)),
+      ]);
+
+      // Same checks and order as restoring one by one: users earlier in the
+      // batch use up their tenant's capacity and ACTIVE ADMIN slot.
       for (const row of current) {
-        await this.checkAdmission(tx, row.tenant_id!);
-        await this.checkActiveAdmin(
-          tx,
-          row.tenant_id!,
-          row.roles?.code,
-          'ACTIVE',
-          row.id,
-        );
-        await tx.users.update({
-          where: { id: row.id },
-          data: { status: 'ACTIVE', updated_at: new Date() },
-          select: userSelect,
-        });
+        const tenant = this.checkBulkAdmission(tenants.get(row.tenant_id!));
+        tenant.used++;
+        if (row.roles?.code === 'ADMIN') {
+          if (tenant.hasAdmin)
+            throw userError(
+              UserErrorCode.ACTIVE_ADMIN_ALREADY_EXISTS,
+              'Tenant already has an ACTIVE ADMIN.',
+              409,
+            );
+          tenant.hasAdmin = true;
+        }
       }
-      return { restoredCount: current.length };
+      const result = await tx.users.updateMany({
+        where: { id: { in: ids }, status: 'DELETED' },
+        data: { status: 'ACTIVE', updated_at: new Date() },
+      });
+      if (result.count !== ids.length) throw new StaleTenantLock();
+      return { restoredCount: result.count };
     });
+  }
+
+  // Two queries for every tenant in the batch, whatever its size. Tenants
+  // and registrations are already locked by lockBulkUsers.
+  private async loadBulkAdmission(tx: Transaction, tenantIds: string[]) {
+    const list = Prisma.join(tenantIds.map((v) => Prisma.sql`${v}::uuid`));
+    const limits = await tx.$queryRaw<
+      { tenant_id: string; max_users: number }[]
+    >(
+      Prisma.sql`SELECT r."tenant_id"::text AS "tenant_id", p."max_users" FROM "packages" p JOIN "tenant_registrations" r ON r."package_id" = p."id" WHERE r."tenant_id" IN (${list}) AND r."status" = 'ACTIVE' ORDER BY p."id" FOR SHARE OF p`,
+    );
+    const rows = await tx.$queryRaw<
+      {
+        id: string;
+        tenant_status: string;
+        registration_status: string | null;
+        used: number;
+        has_admin: boolean;
+      }[]
+    >(
+      Prisma.sql`SELECT t."id"::text AS "id", t."status"::text AS "tenant_status", r."status"::text AS "registration_status",
+        (SELECT count(*)::int FROM "users" u WHERE u."tenant_id" = t."id" AND u."status" IN ('ACTIVE', 'INACTIVE', 'RETAINED')) AS "used",
+        EXISTS (SELECT 1 FROM "users" u JOIN "roles" ro ON ro."id" = u."role_id" WHERE u."tenant_id" = t."id" AND u."status" = 'ACTIVE' AND ro."code" = 'ADMIN') AS "has_admin"
+      FROM "tenants" t LEFT JOIN "tenant_registrations" r ON r."tenant_id" = t."id"
+      WHERE t."id" IN (${list})`,
+    );
+    const maxUsers = new Map(limits.map((l) => [l.tenant_id, l.max_users]));
+    return new Map(
+      rows.map((row) => [
+        row.id,
+        {
+          active:
+            row.tenant_status === 'ACTIVE' &&
+            row.registration_status === 'ACTIVE',
+          maxUsers: maxUsers.get(row.id),
+          used: row.used,
+          hasAdmin: row.has_admin,
+        },
+      ]),
+    );
+  }
+
+  // Mirrors checkAdmission on the data loadBulkAdmission read.
+  private checkBulkAdmission<
+    T extends { active: boolean; maxUsers?: number; used: number },
+  >(tenant: T | undefined): T {
+    if (!tenant)
+      throw userError(UserErrorCode.TENANT_NOT_FOUND, 'Tenant not found.', 404);
+    if (!tenant.active)
+      throw userError(
+        UserErrorCode.TENANT_NOT_ACTIVE,
+        'Tenant and registration must be ACTIVE.',
+        409,
+      );
+    if (tenant.maxUsers === undefined)
+      throw userError(
+        UserErrorCode.TENANT_PACKAGE_MISSING,
+        'Tenant package is missing.',
+        409,
+      );
+    if (tenant.used >= tenant.maxUsers)
+      throw userError(
+        UserErrorCode.LIMIT_REACHED,
+        'Tenant user limit reached.',
+        409,
+      );
+    return tenant;
   }
 
   // Thay toàn bộ lựa chọn; ADMIN luôn chiếm một chỗ và giữ ACTIVE.
@@ -340,7 +414,11 @@ export class UsersRepository {
     ids: string[],
   ) {
     const where = { AND: [scopeWhere(scope), { id: { in: ids } }] };
-    const initial = await tx.users.findMany({ where, select: userSelect });
+    // Only tenant_id is needed before the locks; skip the relation reads.
+    const initial = await tx.users.findMany({
+      where,
+      select: { id: true, tenant_id: true },
+    });
     if (initial.length !== ids.length)
       throw userError(UserErrorCode.NOT_FOUND, 'User not found.', 404);
     const tenantIds = [...new Set(initial.map((row) => row.tenant_id!))].sort();
@@ -446,6 +524,7 @@ export class UsersRepository {
     const tenant = await tx.tenants.findUnique({
       where: { id: targetId },
     });
+
     if (!tenant)
       throw userError(UserErrorCode.TENANT_NOT_FOUND, 'Tenant not found.', 404);
     const registration = await tx.tenant_registrations.findUnique({
