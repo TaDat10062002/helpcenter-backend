@@ -285,6 +285,21 @@ const tenantScope = (identity: Identity) => ({
 export class TenantUsersController {
   constructor(private readonly users: UsersService) {}
 
+  // Khai báo trước @Get(':id') để "retained" không bị coi là id.
+  @Get('retained')
+  @ApiOperation({
+    summary: 'Get how many users you can keep while your tenant is EXCEEDED',
+    description:
+      'maxUsers is the package limit; retainLimit = maxUsers - 1 because you always take one seat; retainedCount is the number of RETAINED users. Returns 409 USER_TENANT_PACKAGE_MISSING when the tenant has no package.',
+  })
+  @ApiOkResponse({
+    content: response({ maxUsers: 5, retainLimit: 4, retainedCount: 2 }),
+  })
+  @ResponseMessage('Retain quota retrieved successfully')
+  retainQuota(@CurrentIdentity() identity: Identity) {
+    return this.users.retainQuota(tenantScope(identity));
+  }
+
   @Put('retained')
   @ApiOperation({
     summary: 'Choose which users keep access while your tenant is EXCEEDED',

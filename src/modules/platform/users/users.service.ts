@@ -328,6 +328,22 @@ export class UsersService {
     if (result.deletedCount > 0) await this.invalidateCache();
     return result;
   }
+  // Số user được chọn giữ lại tối đa: ADMIN luôn chiếm một chỗ của gói (cùng quy tắc với retain).
+  async retainQuota(scope: Exclude<UserScope, 'platform'>) {
+    const quota = await this.repository.retainQuota(scope.tenantId);
+    if (!quota)
+      throw userError(
+        UserErrorCode.TENANT_PACKAGE_MISSING,
+        'Tenant package is missing.',
+        409,
+      );
+    return {
+      maxUsers: quota.maxUsers,
+      retainLimit: Math.max(quota.maxUsers - 1, 0),
+      retainedCount: quota.retainedCount,
+    };
+  }
+
   async retain(scope: Exclude<UserScope, 'platform'>, dto: RetainUsersDto) {
     let result: { retainedCount: number };
     try {

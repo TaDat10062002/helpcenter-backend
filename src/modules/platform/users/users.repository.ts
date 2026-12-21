@@ -350,6 +350,21 @@ export class UsersRepository {
     return tenant;
   }
 
+  // Giới hạn của gói và số user đang RETAINED; null khi tenant chưa có gói.
+  async retainQuota(tenantId: string) {
+    const [registration, retainedCount] = await Promise.all([
+      this.prisma.tenant_registrations.findUnique({
+        where: { tenant_id: tenantId },
+        select: { packages: { select: { max_users: true } } },
+      }),
+      this.prisma.users.count({
+        where: { tenant_id: tenantId, status: 'RETAINED' },
+      }),
+    ]);
+    if (!registration) return null;
+    return { maxUsers: registration.packages.max_users, retainedCount };
+  }
+
   // Thay toàn bộ lựa chọn; ADMIN luôn chiếm một chỗ và giữ ACTIVE.
   retain(scope: Exclude<UserScope, 'platform'>, userIds: string[]) {
     const { tenantId, actorId } = scope;
