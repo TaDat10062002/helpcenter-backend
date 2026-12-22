@@ -200,24 +200,29 @@ suite('Categories against PostgreSQL', () => {
     });
     expect(await names('?status=PUBLIC')).toEqual([a.name]);
 
-    // Reorder to C, A, B and see them on top of the list in that order.
+    // Reorder to C, A, B: positions change, updated_at and the list order do not.
+    const before = (await list()).items;
     await tick();
     await http()
       .patch(`${base}/reorder`)
       .send({ orderedIds: [c.id, a.id, b.id] })
       .expect(200);
     const reordered = (await list()).items;
-    expect(
+    const positions = Object.fromEntries(
       reordered.map((item: { id: string; position: number }) => [
         item.id,
         item.position,
       ]),
-    ).toEqual([
-      [c.id, 1],
-      [a.id, 2],
-      [b.id, 3],
-    ]);
-    expect(reordered[1].updatedBy.id).toBe(bob);
+    );
+    expect(positions).toEqual({ [c.id]: 1, [a.id]: 2, [b.id]: 3 });
+    const stamps = (items: { id: string; updatedAt: string }[]) =>
+      items.map((item) => [item.id, item.updatedAt]);
+    expect(stamps(reordered)).toEqual(stamps(before));
+    expect(
+      reordered.every(
+        (item: { updatedBy: { id: string } }) => item.updatedBy.id === bob,
+      ),
+    ).toBe(true);
 
     // Another tenant sees nothing and may reuse the name.
     as(carol, otherTenantId);

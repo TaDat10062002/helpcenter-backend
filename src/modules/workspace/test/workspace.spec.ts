@@ -14,91 +14,6 @@ type Method = 'get' | 'post' | 'patch' | 'delete';
 const id = '11111111-1111-4111-8111-111111111111';
 
 const endpoints: [Method, string, string, string[]][] = [
-  ['post', '/workspace/articles', 'article.create', ['article.create']],
-  [
-    'get',
-    '/workspace/articles',
-    'article.read',
-    ['article.read.own', 'article.read.all'],
-  ],
-  [
-    'get',
-    '/workspace/articles/:id',
-    'article.read',
-    ['article.read.own', 'article.read.all'],
-  ],
-  [
-    'patch',
-    '/workspace/articles/:id',
-    'article.update',
-    ['article.update.own', 'article.update.all'],
-  ],
-  [
-    'delete',
-    '/workspace/articles/:id',
-    'article.delete',
-    ['article.delete.own', 'article.delete.all'],
-  ],
-  [
-    'post',
-    '/workspace/articles/:id/restore',
-    'article.restore',
-    ['article.restore.own', 'article.restore.all'],
-  ],
-  [
-    'post',
-    '/workspace/articles/:id/publish',
-    'article.publish',
-    ['article.publish'],
-  ],
-  [
-    'get',
-    '/workspace/articles/:id/preview',
-    'article.preview',
-    ['article.preview.own', 'article.preview.all'],
-  ],
-  [
-    'get',
-    '/workspace/articles/trash',
-    'article.trash',
-    ['article.trash.read.own', 'article.trash.read.all'],
-  ],
-  [
-    'delete',
-    '/workspace/articles/trash',
-    'article.purge',
-    ['article.purge.all'],
-  ],
-  [
-    'delete',
-    '/workspace/articles/:id/purge',
-    'article.purge',
-    ['article.purge.own', 'article.purge.all'],
-  ],
-  [
-    'post',
-    '/workspace/articles/:id/move',
-    'article.move',
-    ['article.move.own', 'article.move.all'],
-  ],
-  [
-    'get',
-    '/workspace/articles/:id/revisions',
-    'article.revision.read',
-    ['article.revision.read.own', 'article.revision.read.all'],
-  ],
-  [
-    'post',
-    '/workspace/articles/:id/revisions/:revisionId/restore',
-    'article.revision.restore',
-    ['article.revision.restore.own', 'article.revision.restore.all'],
-  ],
-  [
-    'patch',
-    '/workspace/articles/:id/owner',
-    'article.change_owner',
-    ['article.change_owner'],
-  ],
   ['post', '/workspace/media', 'media.upload', ['media.upload']],
   ['get', '/workspace/media', 'media.read', ['media.read']],
   ['patch', '/workspace/media/:id', 'media.update', ['media.update']],
@@ -175,7 +90,7 @@ const endpoints: [Method, string, string, string[]][] = [
     ['tenant_settings.update'],
   ],
 ];
-// Categories and sections are real endpoints; only their protection is checked here.
+// Articles, categories and sections are real endpoints; only their protection is checked here.
 const categoryEndpoints: [Method, string, string][] = [
   ['post', '/workspace/categories', 'category.create'],
   ['get', '/workspace/categories', 'category.read'],
@@ -191,6 +106,7 @@ const sectionEndpoints: [Method, string, string][] = [
   ['post', '/workspace/sections', 'section.create'],
   ['get', '/workspace/sections', 'section.read'],
   ['get', '/workspace/sections/trash', 'section.trash.read'],
+  ['get', '/workspace/sections/hidden', 'section.trash.read'],
   ['get', '/workspace/sections/:id', 'section.read'],
   ['patch', '/workspace/sections/:id', 'section.update'],
   ['post', '/workspace/sections/:id/move', 'section.move'],
@@ -199,11 +115,51 @@ const sectionEndpoints: [Method, string, string][] = [
   ['delete', '/workspace/sections/bulk-purge', 'section.purge'],
   ['delete', '/workspace/sections/:id/purge', 'section.purge'],
 ];
-const realEndpoints = [...categoryEndpoints, ...sectionEndpoints];
+const either = (action: string) => [`${action}.own`, `${action}.all`];
+const articleEndpoints: [Method, string, string[]][] = [
+  ['post', '/workspace/articles', ['article.create']],
+  ['get', '/workspace/articles', either('article.read')],
+  ['get', '/workspace/articles/trash', either('article.trash.read')],
+  [
+    'get',
+    '/workspace/articles/hidden?hiddenBy=SECTION',
+    either('article.trash.read'),
+  ],
+  ['delete', '/workspace/articles/bulk', either('article.delete')],
+  ['post', '/workspace/articles/bulk-restore', either('article.restore')],
+  ['delete', '/workspace/articles/bulk-purge', either('article.purge')],
+  ['get', '/workspace/articles/:id', either('article.read')],
+  ['patch', '/workspace/articles/:id', either('article.update')],
+  ['post', '/workspace/articles/:id/move', either('article.move')],
+  ['patch', '/workspace/articles/:id/owner', ['article.change_owner']],
+  ['post', '/workspace/articles/:id/publish', ['article.publish']],
+  ['post', '/workspace/articles/:id/unpublish', ['article.publish']],
+  ['get', '/workspace/articles/:id/revisions', either('article.revision.read')],
+  [
+    'get',
+    '/workspace/articles/:id/revisions/:version',
+    either('article.revision.read'),
+  ],
+  [
+    'delete',
+    '/workspace/articles/:id/revisions/bulk-purge',
+    either('article.purge'),
+  ],
+];
+const realEndpoints: [Method, string, string[]][] = [
+  ...articleEndpoints,
+  ...[...categoryEndpoints, ...sectionEndpoints].map(
+    ([method, path, code]): [Method, string, string[]] => [
+      method,
+      path,
+      [code],
+    ],
+  ),
+];
 const allCodes = [
   ...new Set([
     ...endpoints.flatMap((endpoint) => endpoint[3]),
-    ...realEndpoints.map((endpoint) => endpoint[2]),
+    ...realEndpoints.flatMap((endpoint) => endpoint[2]),
   ]),
 ];
 
@@ -212,7 +168,7 @@ describe('Workspace stub endpoints', () => {
   const resolveIdentity = vi.fn();
   const call = (method: Method, path: string) =>
     request(app.getHttpServer())[method](
-      path.replace(':id', id).replace(':revisionId', id),
+      path.replace(':id', id).replace(':version', '1'),
     );
   const signedIn = (method: Method, path: string) =>
     call(method, path).set('x-session', '1');
@@ -264,22 +220,19 @@ describe('Workspace stub endpoints', () => {
     },
   );
 
-  it.each(realEndpoints)(
-    '%s %s requires %s',
-    async (method, path, code) => {
-      await call(method, path).expect(401);
+  it.each(realEndpoints)('%s %s requires %s', async (method, path, codes) => {
+    await call(method, path).expect(401);
 
-      const others = allCodes.filter((other) => other !== code);
-      for (const identity of [
-        testIdentity('ADMIN', 't', others),
-        testIdentity('SUPERADMIN', null, allCodes),
-      ]) {
-        resolveIdentity.mockResolvedValue(identity);
-        const response = await signedIn(method, path).expect(403);
-        expect(response.body.code).toBe('AUTHZ_PERMISSION_DENIED');
-      }
-    },
-  );
+    const others = allCodes.filter((code) => !codes.includes(code));
+    for (const identity of [
+      testIdentity('ADMIN', 't', others),
+      testIdentity('SUPERADMIN', null, allCodes),
+    ]) {
+      resolveIdentity.mockResolvedValue(identity);
+      const response = await signedIn(method, path).expect(403);
+      expect(response.body.code).toBe('AUTHZ_PERMISSION_DENIED');
+    }
+  });
 
   it('documents every route with its tag and guard responses', () => {
     const { paths } = SwaggerModule.createDocument(
@@ -289,9 +242,7 @@ describe('Workspace stub endpoints', () => {
     const operations = Object.values(paths).flatMap((item) =>
       Object.values(item),
     );
-    expect(operations).toHaveLength(
-      endpoints.length + realEndpoints.length,
-    );
+    expect(operations).toHaveLength(endpoints.length + realEndpoints.length);
     const labels: Record<string, string> = {
       articles: 'Articles',
       categories: 'Categories',
@@ -303,10 +254,9 @@ describe('Workspace stub endpoints', () => {
     };
     for (const [path, item] of Object.entries(paths)) {
       const group = path.split('/')[2];
-      const prefix =
-        group === 'categories' || group === 'sections'
-          ? 'Workspace'
-          : 'Workspace (stub)';
+      const prefix = ['articles', 'categories', 'sections'].includes(group)
+        ? 'Workspace'
+        : 'Workspace (stub)';
       for (const operation of Object.values(item))
         expect(operation).toMatchObject({
           tags: [`${prefix} - ${labels[group]}`],

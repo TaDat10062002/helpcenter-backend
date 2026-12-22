@@ -7,12 +7,14 @@ describe('CategoriesRepository cascade', () => {
   const order: string[] = [];
   const tx = {
     $queryRaw: vi.fn(),
+    $executeRaw: vi.fn(),
     categories: {
       findMany: vi.fn(),
       deleteMany: vi.fn(),
       updateMany: vi.fn(),
     },
     sections: { deleteMany: vi.fn(), updateMany: vi.fn() },
+    articles: { deleteMany: vi.fn(), updateMany: vi.fn() },
   };
   // Runs the work with the transaction client, like Prisma does.
   const prisma = {
@@ -32,14 +34,21 @@ describe('CategoriesRepository cascade', () => {
       order.push('sections');
       return { count: 3 };
     });
+    tx.articles.deleteMany.mockImplementation(async () => {
+      order.push('articles');
+      return { count: 5 };
+    });
   });
 
-  it('purges the sections inside the transaction, before the categories', async () => {
+  it('purges articles, then sections, then the categories in one transaction', async () => {
     await expect(repository.purge(tenantId, [id])).resolves.toEqual({
       count: 1,
     });
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-    expect(order).toEqual(['sections', 'categories']);
+    expect(order).toEqual(['articles', 'sections', 'categories']);
+    expect(tx.articles.deleteMany).toHaveBeenCalledWith({
+      where: { tenant_id: tenantId, category_id: { in: [id] } },
+    });
     expect(tx.sections.deleteMany).toHaveBeenCalledWith({
       where: { tenant_id: tenantId, category_id: { in: [id] } },
     });
@@ -80,5 +89,25 @@ describe('CategoriesRepository cascade', () => {
       },
     });
     expect(tx.sections.updateMany).not.toHaveBeenCalled();
+    expect(tx.articles.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('reorders by swapping held positions and leaves updated_at alone', async () => {
+    const other = '33333333-3333-4333-8333-333333333333';
+    tx.categories.findMany.mockResolvedValue([
+      { position: 5 },
+      { position: 2 },
+    ]);
+    tx.$executeRaw.mockResolvedValue(2);
+    await expect(
+      repository.reorder(tenantId, [other, id], 'user-1'),
+    ).resolves.toEqual({ count: 2 });
+    const query = tx.$executeRaw.mock.calls[0][0] as {
+      sql: string;
+      values: unknown[];
+    };
+    expect(query.sql).toContain('SET position = v.position, updated_by =');
+    expect(query.sql).not.toContain('updated_at');
+    expect(query.values).toEqual(['user-1', other, 2, id, 5, tenantId]);
   });
 });

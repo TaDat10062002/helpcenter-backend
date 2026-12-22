@@ -160,6 +160,10 @@ File `avatar` MUST là JPG/JPEG hoặc PNG, được xác định cả bằng MI
 ### Requirement: Khôi phục mật khẩu qua Gmail
 Hệ thống MUST cho phép yêu cầu khôi phục mật khẩu bằng email và gửi liên kết đặt lại qua Gmail cho tài khoản đang hoạt động. Mật khẩu mới MUST dài từ 12 đến 128 ký tự và có chữ thường, chữ hoa, ký tự đặc biệt. Token MUST khó đoán, có thời hạn, chỉ sử dụng một lần và không được trả trong response yêu cầu khôi phục. Response MUST NOT tiết lộ tài khoản có tồn tại hay không.
 
+#### Scenario: Liên kết theo loại tài khoản
+- **WHEN** SUPERADMIN và một user của tenant cùng yêu cầu khôi phục
+- **THEN** SUPERADMIN nhận liên kết theo `SUPERADMIN_PASSWORD_RESET_URL`, user của tenant nhận liên kết theo `TENANT_PASSWORD_RESET_URL`; hai URL dùng HTTPS trừ `localhost`
+
 #### Scenario: Yêu cầu khôi phục
 - **WHEN** người dùng gửi email hợp lệ để yêu cầu khôi phục
 - **THEN** hệ thống trả phản hồi chung cho cả email có và không có tài khoản đủ điều kiện
@@ -202,7 +206,7 @@ Hệ thống MUST cho tài khoản đang hoạt động có session hợp lệ �
 Lỗi nghiệp vụ auth MUST trả HTTP 401 kèm trường `code` để frontend ánh xạ: `AUTH_INVALID_CREDENTIALS`, `AUTH_ACCOUNT_UNAVAILABLE`, `AUTH_TENANT_INACTIVE`, `AUTH_TENANT_DELETED`, `AUTH_TENANT_LIMIT_EXCEEDED`, `AUTH_INVALID_CURRENT_PASSWORD`, `AUTH_INVALID_SESSION`, `AUTH_SESSION_UNAVAILABLE` hoặc `AUTH_INVALID_RESET_LINK`. Mã lỗi theo trạng thái tenant hoặc user MUST chỉ được trả sau khi email và mật khẩu đúng.
 
 #### Scenario: Sai thông tin đăng nhập
-- **WHEN** email không tồn tại hoặc mật khẩu sai (kể cả mật khẩu ngắn hoặc không đủ độ mạnh), bất kể trạng thái tenant và user
+- **WHEN** email không tồn tại, chỉ thuộc user `DELETED`, hoặc mật khẩu sai (kể cả mật khẩu ngắn hoặc không đủ độ mạnh), bất kể trạng thái tenant và user
 - **THEN** hệ thống trả 401 với `code` là `AUTH_INVALID_CREDENTIALS`
 
 #### Scenario: Sai mật khẩu hiện tại
@@ -229,7 +233,7 @@ Sau khi email và mật khẩu đúng, hệ thống MUST xét trạng thái tena
 - **THEN** đăng nhập thành công
 
 ### Requirement: Xét user sau
-Tenant `ACTIVE` MUST chỉ cho user `ACTIVE` đăng nhập; user `RETAINED` MUST bị từ chối. Tenant `EXCEEDED` MUST chỉ cho ADMIN `ACTIVE` và user `RETAINED`. User `INACTIVE` hoặc `DELETED` MUST bị từ chối.
+Tenant `ACTIVE` MUST chỉ cho user `ACTIVE` đăng nhập; user `RETAINED` MUST bị từ chối. Tenant `EXCEEDED` MUST chỉ cho ADMIN `ACTIVE` và user `RETAINED`. User `INACTIVE` MUST bị từ chối. User `DELETED` không được tìm thấy theo email nên đăng nhập bị từ chối như sai thông tin đăng nhập.
 
 #### Scenario: Tenant hoạt động
 - **WHEN** user `ACTIVE` của tenant `ACTIVE` đăng nhập
@@ -248,7 +252,7 @@ Tenant `ACTIVE` MUST chỉ cho user `ACTIVE` đăng nhập; user `RETAINED` MUST
 - **THEN** đăng nhập bị từ chối với `code` là `AUTH_TENANT_LIMIT_EXCEEDED`
 
 #### Scenario: User không hoạt động
-- **WHEN** user `INACTIVE` hoặc `DELETED` đăng nhập và tenant là `ACTIVE`, `EXCEEDED` hoặc user không thuộc tenant
+- **WHEN** user `INACTIVE` đăng nhập đúng email và mật khẩu, và tenant là `ACTIVE`, `EXCEEDED` hoặc user không thuộc tenant
 - **THEN** đăng nhập bị từ chối với `code` là `AUTH_ACCOUNT_UNAVAILABLE`
 
 ### Requirement: Áp dụng cho session đang mở

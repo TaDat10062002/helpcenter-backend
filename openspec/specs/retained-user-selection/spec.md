@@ -25,6 +25,17 @@ Hệ thống MUST cho ADMIN của tenant `EXCEEDED` gửi `{ user_ids }` (mảng
 - **WHEN** mảng có id của chính ADMIN
 - **THEN** ADMIN vẫn là `ACTIVE` và chỉ được tính một chỗ
 
+### Requirement: Xem hạn mức giữ lại
+`GET /api/v1/tenant/users/retained` MUST trả cho ADMIN của tenant `maxUsers` (giới hạn của gói hiện tại), `retainLimit` (`maxUsers` trừ một chỗ của ADMIN, không nhỏ hơn 0) và `retainedCount` (số user đang `RETAINED`), ở mọi trạng thái của tenant.
+
+#### Scenario: Xem hạn mức
+- **WHEN** gói có `max_users` là 5 và tenant có 2 user `RETAINED`
+- **THEN** API trả `maxUsers` 5, `retainLimit` 4 và `retainedCount` 2
+
+#### Scenario: Tenant chưa có gói
+- **WHEN** tenant không có đăng ký gói
+- **THEN** API trả `409` với `code` là `USER_TENANT_PACKAGE_MISSING`
+
 ### Requirement: Từ chối lựa chọn không hợp lệ
 Hệ thống MUST từ chối và không thay đổi gì khi lựa chọn không hợp lệ. Số chỗ được tính là số id khác nhau ngoài ADMIN cộng 1.
 

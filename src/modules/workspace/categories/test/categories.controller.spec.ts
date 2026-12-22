@@ -163,12 +163,7 @@ describe('Categories HTTP', () => {
       .patch(`${base}/reorder`)
       .send({ orderedIds: [id, other] })
       .expect(200);
-    expect(repository.reorder).toHaveBeenCalledWith(
-      't',
-      [id, other],
-      'user-1',
-      expect.any(Date),
-    );
+    expect(repository.reorder).toHaveBeenCalledWith('t', [id, other], 'user-1');
   });
 
   it('turns a unique index violation into a conflict', async () => {

@@ -248,7 +248,7 @@ export class UsersController {
   @ApiOperation({
     summary: 'Set a tenant user password directly',
     description:
-      'Requires 10–128 characters, no old password. Not for DELETED users. Existing sessions are not revoked; the new password applies to subsequent sign-ins.',
+      'Requires 12–128 characters with a lowercase letter, an uppercase letter and a special character; no old password. Not for DELETED users. Existing sessions are not revoked; the new password applies to subsequent sign-ins.',
   })
   @ApiOkResponse({ content: response({ success: true }) })
   @ResponseMessage('User password updated successfully')

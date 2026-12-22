@@ -92,7 +92,7 @@ Mỗi lần tính quyền từ database MUST dựa trên trạng thái role, use
 - **THEN** quyền cũ có thể được trả cho đến khi cache hết hạn (tối đa 60 giây), sau đó đọc quyền hiện hành từ database
 
 ### Requirement: Giữ nghiệp vụ quản trị và luồng đổi gói
-Công thức quyền MUST chỉ áp dụng cho role tenant tùy chỉnh. SUPERADMIN/ADMIN MUST giữ quyền quản lý RBAC theo vai trò hệ thống; EDITOR chung MUST không tự được cấp toàn bộ snapshot. Đổi gói MUST giữ nguyên hạn mức, thời hạn và điều kiện hiện có; change này MUST không tự triển khai hạ gói nền hoặc guard trên toàn bộ API cũ.
+Công thức quyền MUST chỉ áp dụng cho role tenant tùy chỉnh. SUPERADMIN/ADMIN MUST giữ quyền quản lý RBAC theo vai trò hệ thống; EDITOR chung MUST không tự được cấp toàn bộ snapshot. Đổi gói MUST theo điều kiện của `tenant-registration-package-change` và `expired-package-downgrade`.
 
 #### Scenario: ADMIN không cần role tùy chỉnh
 - **WHEN** ADMIN ACTIVE gọi /api/v1/tenant/... không truyền tenant_id với permissions rỗng
@@ -102,6 +102,6 @@ Công thức quyền MUST chỉ áp dụng cho role tenant tùy chỉnh. SUPERAD
 - **WHEN** user vẫn mang EDITOR dùng chung sau migration
 - **THEN** permissions giữ rỗng như hiện tại; chỉ sau gán role tenant mới tính giao quyền tương ứng
 
-#### Scenario: Hạ thủ công bị chặn bởi hạn mức
-- **WHEN** API hạ gói hiện có bị từ chối vì số user vượt hạn mức Free
-- **THEN** gói, snapshot và quyền hiệu lực trước đó giữ nguyên; không hạ ngầm hoặc sửa cấu hình role
+#### Scenario: Hạ gói khi số user vượt hạn mức
+- **WHEN** tenant được hạ xuống Free trong khi số user vượt hạn mức
+- **THEN** snapshot đổi theo gói Free, quyền hiệu lực tính theo snapshot mới và cấu hình role giữ nguyên

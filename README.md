@@ -20,19 +20,31 @@ Khai báo yêu cầu ở endpoint mới bằng decorator trong `src/modules/auth
 
 Endpoint theo mã quyền luôn từ chối tài khoản không thuộc tenant (kể cả SUPERADMIN). Guard không kiểm tra cấp bản ghi (tenant của resource, chủ sở hữu); service của module phải tự làm. Gắn `@ApiAuthorizationResponses()` để Swagger mô tả 401/403/503. Mã lỗi: [auth/docs/ERROR_CODES.md](src/modules/auth/docs/ERROR_CODES.md).
 
+### Bài viết `workspace/articles`
+
+Đường dẫn có tiền tố `/api/v1/workspace/articles`. Với quyền `.own`, bài của người khác được coi như không tồn tại. `content` là Markdown, tối đa 1 MB; danh sách và các thao tác ghi không trả `content`. Mã lỗi: [articles/docs/ERROR_CODES.md](src/modules/workspace/articles/docs/ERROR_CODES.md).
+
+| Method + path | Mã quyền (`a` \| `b`: cần một trong hai) |
+| --- | --- |
+| `POST /` | `article.create` |
+| `GET /`, `GET /:id` | `article.read.own` \| `article.read.all` |
+| `GET /trash`, `GET /hidden` | `article.trash.read.own` \| `article.trash.read.all` |
+| `PATCH /:id` | `article.update.own` \| `article.update.all` |
+| `POST /:id/move` | `article.move.own` \| `article.move.all` |
+| `PATCH /:id/owner` | `article.change_owner` |
+| `POST /:id/publish`, `POST /:id/unpublish` | `article.publish` |
+| `DELETE /bulk` | `article.delete.own` \| `article.delete.all` |
+| `POST /bulk-restore` | `article.restore.own` \| `article.restore.all` |
+| `DELETE /bulk-purge` | `article.purge.own` \| `article.purge.all` |
+| `GET /:id/revisions`, `GET /:id/revisions/:version` | `article.revision.read.own` \| `article.revision.read.all` |
+| `DELETE /:id/revisions/bulk-purge` | `article.purge.own` \| `article.purge.all` |
+
 ### Endpoint stub `workspace/`
 
 Chỉ để kiểm thử phân quyền: trả `{ action, requiredPermissions, stub: true }`, không đọc hay ghi database. Đường dẫn có tiền tố `/api/v1/workspace`.
 
 | Method + path | Mã quyền (`a` \| `b`: cần một trong hai) |
 | --- | --- |
-| `POST /articles` | `article.create` |
-| `GET /articles`, `GET /articles/:id` | `article.read.own` \| `article.read.all` |
-| `PATCH /articles/:id` | `article.update.own` \| `article.update.all` |
-| `DELETE /articles/:id` | `article.delete.own` \| `article.delete.all` |
-| `POST /articles/:id/restore` | `article.restore.own` \| `article.restore.all` |
-| `POST /articles/:id/publish` | `article.publish` |
-| `GET /articles/:id/preview` | `article.preview.own` \| `article.preview.all` |
 | `POST /categories` | `category.create` |
 | `GET /categories`, `GET /categories/:id` | `category.read` |
 | `PATCH /categories/:id` | `category.update` |
@@ -40,6 +52,7 @@ Chỉ để kiểm thử phân quyền: trả `{ action, requiredPermissions, st
 | `POST /categories/:id/restore` | `category.restore` |
 | `POST /sections` | `section.create` |
 | `GET /sections`, `GET /sections/:id` | `section.read` |
+| `GET /sections/trash`, `GET /sections/hidden` | `section.trash.read` |
 | `PATCH /sections/:id` | `section.update` |
 | `DELETE /sections/:id` | `section.delete` |
 | `POST /sections/:id/restore` | `section.restore` |
@@ -172,7 +185,7 @@ Mọi response JSON dùng `{ "success": boolean, "data": ..., "message": string 
 
 ### Danh mục quyền hệ thống cho giao diện tạo gói
 
-`GET /api/v1/system-permissions` chỉ cho tài khoản SUPERADMIN đang hoạt động với session hợp lệ gọi. API trả toàn bộ 68 quyền từ bảng `system_permissions`, theo thứ tự hiển thị, không có bộ lọc hoặc phân trang. Không có API tạo, sửa hoặc xóa danh mục. Thiếu session hoặc tài khoản không hoạt động trả 401; role khác SUPERADMIN trả 403.
+`GET /api/v1/system-permissions` chỉ cho tài khoản SUPERADMIN đang hoạt động với session hợp lệ gọi. API trả toàn bộ 67 quyền từ bảng `system_permissions`, theo thứ tự hiển thị, không có bộ lọc hoặc phân trang. Không có API tạo, sửa hoặc xóa danh mục. Thiếu session hoặc tài khoản không hoạt động trả 401; role khác SUPERADMIN trả 403.
 
 Sau khi xác minh tài khoản ở mỗi request, API đọc danh mục từ Redis. Cache miss sẽ đọc PostgreSQL rồi lưu kết quả dưới key `system-permissions:catalog:v6` trong 24 giờ. Giá trị Redis là JSON có dạng `{ "permissions": [...] }`, được xuống dòng và thụt lề để dễ kiểm tra; response API vẫn trả mảng quyền trong `data`. Khi sửa danh mục bằng migration, đổi phiên bản cache key hoặc chờ TTL hết để nhận dữ liệu mới.
 

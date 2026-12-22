@@ -179,6 +179,6 @@ export class CategoriesService {
   }
 
   reorder({ tenantId, actorId }: CategoryScope, orderedIds: string[]) {
-    return this.repository.reorder(tenantId, orderedIds, actorId, new Date());
+    return this.repository.reorder(tenantId, orderedIds, actorId);
   }
 }

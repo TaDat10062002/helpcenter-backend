@@ -248,6 +248,20 @@ describe('Sections HTTP', () => {
     );
   });
 
+  it('lists the sections hidden by a deleted category', async () => {
+    await http()
+      .get(`${base}/hidden?search=Bat&categoryId=${categoryId}`)
+      .expect(200);
+    expect(repository.list).toHaveBeenLastCalledWith(
+      't',
+      1,
+      10,
+      'HIDDEN',
+      'bat',
+      categoryId,
+    );
+  });
+
   it.each([
     '?status=DELETED',
     '?items_per_page=101',
@@ -255,6 +269,7 @@ describe('Sections HTTP', () => {
     '?categoryId=x',
     '?sort=name',
     '/trash?status=PUBLIC',
+    '/hidden?status=PUBLIC',
   ])('rejects the query %s', async (query) => {
     await http().get(`${base}${query}`).expect(400);
     expect(repository.list).not.toHaveBeenCalled();
@@ -265,6 +280,7 @@ describe('Sections HTTP', () => {
       testIdentity('ADMIN', 't', ['section.read']),
     );
     await http().get(`${base}/trash`).expect(403);
+    await http().get(`${base}/hidden`).expect(403);
   });
 
   it.each([

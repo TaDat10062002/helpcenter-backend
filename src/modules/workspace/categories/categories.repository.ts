@@ -191,6 +191,10 @@ export class CategoriesRepository {
       });
       const deletedIds = deleted.map((row) => row.id);
       if (!deletedIds.length) return { count: 0 };
+      // Revisions go with their article through the foreign key.
+      await tx.articles.deleteMany({
+        where: { tenant_id: tenantId, category_id: { in: deletedIds } },
+      });
       await tx.sections.deleteMany({
         where: { tenant_id: tenantId, category_id: { in: deletedIds } },
       });
@@ -201,7 +205,8 @@ export class CategoriesRepository {
   }
 
   // The given categories swap the positions they already hold to match the order of `ids`.
-  reorder(tenantId: string, ids: string[], actorId: string, now: Date) {
+  // updated_at stays as it is, so the admin list keeps its order.
+  reorder(tenantId: string, ids: string[], actorId: string) {
     return this.write(tenantId, async (tx) => {
       const rows = await tx.categories.findMany({
         where: {
@@ -223,7 +228,7 @@ export class CategoriesRepository {
       );
       const count = await tx.$executeRaw(Prisma.sql`
         UPDATE categories AS c
-        SET position = v.position, updated_by = ${actorId}::uuid, updated_at = ${now}
+        SET position = v.position, updated_by = ${actorId}::uuid
         FROM (VALUES ${Prisma.join(values)}) AS v(id, position)
         WHERE c.id = v.id AND c.tenant_id = ${tenantId}::uuid`);
       return { count };

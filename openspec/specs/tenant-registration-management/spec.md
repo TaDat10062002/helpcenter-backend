@@ -40,14 +40,14 @@ Hệ thống MUST giới hạn tối đa một bản ghi đăng ký cho mỗi te
 - **THEN** chỉ một request có thể tạo bản ghi; request còn lại trả `409`
 
 ### Requirement: Xem đăng ký cùng thông tin gói
-`GET /api/v1/tenant-registrations` MUST trả danh sách phân trang; `GET /api/v1/tenant-registrations/:id` MUST trả một đăng ký. Mỗi mục MUST có `id`, `tenantId`, `tenantEmail`, `packageId`, `status`, `createdAt`, `updatedAt` và đối tượng `package` gồm `id`, `code`, `name`, `description`, `maxUsers`. `tenantEmail` là email hiện tại của tenant.
+`GET /api/v1/tenant-registrations` MUST trả danh sách phân trang, có tìm `search` theo email tenant, mã hoặc tên gói không phân biệt hoa thường; `GET /api/v1/tenant-registrations/:id` MUST trả một đăng ký. Mỗi mục MUST có `id`, `tenantId`, `tenantEmail`, `packageId`, `status`, `startedAt`, `endedAt`, `createdAt`, `updatedAt` và đối tượng `package` gồm `id`, `code`, `name`, `description`, `maxUsers`. `tenantEmail` là email hiện tại của tenant.
 
 #### Scenario: Xem danh sách
-- **WHEN** SUPERADMIN gọi danh sách với `page`, `limit`, `tenantId` hoặc `status` hợp lệ, hoặc không gửi bộ lọc
+- **WHEN** SUPERADMIN gọi danh sách với `page`, `items_per_page`, `tenantId`, `status` hoặc `search` hợp lệ, hoặc không gửi bộ lọc
 - **THEN** API trả `items` theo `createdAt` giảm dần rồi `id` giảm dần cùng `pagination` gồm `page`, `limit`, `total`, `totalPages`, `hasPrevious`, `hasNext`; mỗi mục có email tenant và đủ thông tin gói
 
 #### Scenario: Bộ lọc hoặc phân trang không hợp lệ
-- **WHEN** `page` hoặc `limit` không là số nguyên dương, `limit` vượt 100, `tenantId` không là UUID hoặc `status` không thuộc `PENDING`, `ACTIVE`
+- **WHEN** `page` hoặc `items_per_page` không là số nguyên dương, `items_per_page` vượt 100, `tenantId` không là UUID hoặc `status` không thuộc `PENDING`, `ACTIVE`
 - **THEN** API trả `400`
 
 #### Scenario: Xem chi tiết
@@ -95,6 +95,13 @@ Hệ thống MUST giới hạn tối đa một bản ghi đăng ký cho mỗi te
 #### Scenario: ID đăng ký không tồn tại
 - **WHEN** SUPERADMIN xóa ID hợp lệ nhưng không có đăng ký
 - **THEN** API trả `404`
+
+### Requirement: Xóa nhiều đăng ký đang chờ
+`DELETE /api/v1/tenant-registrations/bulk` MUST nhận `selectedIds` gồm 1–100 UUID không lặp, xóa cứng các đăng ký `PENDING` và trả `count` là số bản ghi đã xóa. ID không tồn tại hoặc đăng ký `ACTIVE` MUST được bỏ qua.
+
+#### Scenario: Lô có đăng ký ACTIVE
+- **WHEN** lô gồm một đăng ký `PENDING` và một đăng ký `ACTIVE`
+- **THEN** chỉ đăng ký `PENDING` bị xóa và `count` là 1
 
 ### Requirement: Giữ gói đang được đăng ký
 Hệ thống MUST không xóa hoặc sửa nội dung và bộ quyền của gói khi còn bất kỳ đăng ký nào tham chiếu đến gói đó, kể cả đăng ký `PENDING`.

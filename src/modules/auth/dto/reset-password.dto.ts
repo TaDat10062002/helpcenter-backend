@@ -17,7 +17,7 @@ export class ResetPasswordDto {
   @ApiProperty({
     description:
       'Mật khẩu mới, dài từ 12 đến 128 ký tự, có chữ thường, chữ hoa và ký tự đặc biệt.',
-    example: 'new-strong-password',
+    example: 'New-strong-password',
     minLength: 12,
     maxLength: 128,
     format: 'password',

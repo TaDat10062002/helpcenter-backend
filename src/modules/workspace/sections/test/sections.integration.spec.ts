@@ -488,6 +488,15 @@ suite('Sections against PostgreSQL', () => {
       category: { status: 'DELETED' },
     });
 
+    // The other one is in the list of hidden sections.
+    const hiddenList = (await list(`/hidden?categoryId=${parent}`)).items;
+    expect(hiddenList).toHaveLength(1);
+    expect(hiddenList[0]).toMatchObject({
+      id: live.id,
+      status: 'PUBLIC',
+      category: { status: 'DELETED' },
+    });
+
     await http().get(`${base}/${live.id}`).expect(404);
     expect(
       codeOf(
@@ -512,5 +521,17 @@ suite('Sections against PostgreSQL', () => {
     expect(await names(`?categoryId=${parent}`)).toEqual(['Đang dùng']);
     const shown = await http().get(`${base}/${live.id}`).expect(200);
     expect(shown.body.data.status).toBe('PUBLIC');
+    expect((await list(`/hidden?categoryId=${parent}`)).items).toEqual([]);
+
+    // Purge takes a hidden section, but not one whose category is back.
+    const purge = async () =>
+      (await bulk('delete', 'bulk-purge', [live.id]).expect(200)).body.data;
+    expect(await purge()).toEqual({ count: 0 });
+    await setParent('DELETED');
+    expect(await purge()).toEqual({ count: 1 });
+    expect(await tx.sections.findUnique({ where: { id: live.id } })).toBeNull();
+    expect(
+      await tx.sections.findUnique({ where: { id: trashed.id } }),
+    ).not.toBeNull();
   }, 120_000);
 });

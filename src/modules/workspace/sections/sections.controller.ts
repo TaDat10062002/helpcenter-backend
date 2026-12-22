@@ -147,6 +147,34 @@ export class SectionsController {
     return this.sections.listTrash(scope(identity), query);
   }
 
+  @Get('hidden')
+  @RequirePermissions('section.trash.read')
+  @ApiOperation({
+    summary: 'List sections hidden by a deleted category (section.trash.read)',
+    description:
+      'These sections are not deleted: they come back with their old status when the category is restored. Most recently updated first.',
+  })
+  @ApiOkResponse({
+    description: 'Items and pagination metadata.',
+    content: response('Hidden sections retrieved successfully', {
+      items: [
+        {
+          ...sectionExample,
+          category: { ...sectionExample.category, status: 'DELETED' },
+        },
+      ],
+      pagination,
+    }),
+  })
+  @ApiBadRequestResponse({ description: 'Invalid query.' })
+  @ResponseMessage('Hidden sections retrieved successfully')
+  listHidden(
+    @CurrentIdentity() identity: Identity,
+    @Query() query: ListTrashedSectionsQueryDto,
+  ) {
+    return this.sections.listHidden(scope(identity), query);
+  }
+
   @Delete('bulk')
   @HttpCode(200)
   @RequirePermissions('section.delete')
@@ -197,8 +225,9 @@ export class SectionsController {
   @HttpCode(200)
   @RequirePermissions('section.purge')
   @ApiOperation({
-    summary: 'Permanently delete sections in the trash (section.purge)',
-    description: 'IDs that are not in the trash are skipped.',
+    summary: 'Permanently delete deleted or hidden sections (section.purge)',
+    description:
+      'Takes sections in the trash and sections hidden by a deleted category. Other IDs are skipped. WARNING: every article of these sections, including published ones and those never moved to the trash, is permanently deleted with them and cannot be recovered.',
   })
   @ApiOkResponse({
     description: 'Number of sections removed.',
@@ -298,7 +327,9 @@ export class SectionsController {
   @HttpCode(200)
   @RequirePermissions('section.purge')
   @ApiOperation({
-    summary: 'Permanently delete one section in the trash (section.purge)',
+    summary: 'Permanently delete one deleted or hidden section (section.purge)',
+    description:
+      'WARNING: every article of this section, including published ones and those never moved to the trash, is permanently deleted with it and cannot be recovered.',
   })
   @ApiOkResponse({
     description: 'Number of sections removed.',
@@ -307,7 +338,7 @@ export class SectionsController {
     }),
   })
   @ApiNotFoundResponse({
-    description: 'Section not found or not in the trash.',
+    description: 'Section not found, or still in use.',
   })
   @ResponseMessage('Section permanently deleted successfully')
   purge(

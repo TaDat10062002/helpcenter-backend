@@ -4,6 +4,7 @@ import { AppModule } from './app.module.js';
 import { BadRequestException, Logger, ValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { NextFunction, Request, Response } from 'express';
+import { setupBodyParser } from './common/http/setup-body-parser.js';
 import { setupSwagger } from './common/swagger/setup-swagger.js';
 import { SessionService } from './modules/auth/services/session.service.js';
 
@@ -49,6 +50,7 @@ async function bootstrap() {
   }
 
   app.use(sessionService.middleware);
+  setupBodyParser(app);
 
   app.enableShutdownHooks();
 

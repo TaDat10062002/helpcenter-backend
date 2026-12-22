@@ -5,6 +5,10 @@ import { SectionErrorCode, sectionError } from './errors/section-errors.js';
 
 type Tx = Prisma.TransactionClient;
 
+// HIDDEN is not stored: a section that is not deleted, in a deleted category.
+export type SectionListStatus =
+  'PUBLIC' | 'PRIVATE' | 'DELETED' | 'HIDDEN' | undefined;
+
 const actor = { select: { id: true, name: true } } as const;
 
 export const sectionSelect = {
@@ -28,6 +32,10 @@ export type SectionRow = Prisma.sectionsGetPayload<{
 // A section is live only while its category is live too.
 const inLiveCategory = {
   category: { status: { not: 'DELETED' } },
+} satisfies Prisma.sectionsWhereInput;
+
+const inDeletedCategory = {
+  category: { status: 'DELETED' },
 } satisfies Prisma.sectionsWhereInput;
 
 const uuids = (ids: string[]) =>
@@ -70,15 +78,19 @@ export class SectionsRepository {
     tenantId: string,
     page: number,
     limit: number,
-    status: 'PUBLIC' | 'PRIVATE' | 'DELETED' | undefined,
+    status: SectionListStatus,
     search: string | undefined,
     categoryId: string | undefined,
   ) {
     const where: Prisma.sectionsWhereInput = {
       tenant_id: tenantId,
-      status: status ?? { not: 'DELETED' },
+      status: !status || status === 'HIDDEN' ? { not: 'DELETED' } : status,
       // The trash also shows sections whose category is deleted.
-      ...(status === 'DELETED' ? {} : inLiveCategory),
+      ...(status === 'DELETED'
+        ? {}
+        : status === 'HIDDEN'
+          ? inDeletedCategory
+          : inLiveCategory),
       ...(categoryId ? { category_id: categoryId } : {}),
       // Prisma leaves LIKE wildcards as they are, so escape them here.
       ...(search
@@ -240,13 +252,31 @@ export class SectionsRepository {
     });
   }
 
+  // Takes deleted sections and those hidden by a deleted category, never live ones.
+  // Removes every article of the sections too, whatever its status.
   purgeMany(tenantId: string, ids: string[]) {
-    return this.prisma.sections.deleteMany({
-      where: { tenant_id: tenantId, id: { in: ids }, status: 'DELETED' },
+    return this.write(tenantId, async (tx) => {
+      const deleted = await tx.sections.findMany({
+        where: {
+          tenant_id: tenantId,
+          id: { in: ids },
+          OR: [{ status: 'DELETED' }, inDeletedCategory],
+        },
+        select: { id: true },
+      });
+      const deletedIds = deleted.map((row) => row.id);
+      if (!deletedIds.length) return { count: 0 };
+      // Revisions go with their article through the foreign key.
+      await tx.articles.deleteMany({
+        where: { tenant_id: tenantId, section_id: { in: deletedIds } },
+      });
+      return tx.sections.deleteMany({
+        where: { tenant_id: tenantId, id: { in: deletedIds } },
+      });
     });
   }
 
-  // One section: only a deleted one can be removed for good.
+  // One section: only a deleted or hidden one can be removed for good.
   async purge(tenantId: string, id: string) {
     const result = await this.purgeMany(tenantId, [id]);
     if (result.count === 0) throw notFound();

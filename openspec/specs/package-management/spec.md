@@ -33,14 +33,14 @@ Các API quản lý gói MUST yêu cầu session hợp lệ của tài khoản A
 - **THEN** API trả 409 và không tạo gói
 
 ### Requirement: Giới hạn người dùng của gói
-Mỗi gói MUST lưu giới hạn tối đa người dùng của một tenant như thông số cấu hình. FREE có giá trị dự kiến 5, PRO 15 và ULTRA 25; SUPERADMIN nhập giá trị và chọn quyền khi tạo gói. Change này không thực thi giới hạn khi tạo user.
+Mỗi gói MUST lưu giới hạn tối đa người dùng của một tenant như thông số cấu hình. FREE có giá trị dự kiến 5, PRO 15 và ULTRA 25; SUPERADMIN nhập giá trị và chọn quyền khi tạo gói. Giới hạn được thực thi theo `tenant-user-management` và `tenant-registration-package-change`.
 
 #### Scenario: Xem giới hạn của gói
 - **WHEN** SUPERADMIN xem gói đã được tạo với giới hạn 15
 - **THEN** API trả `maxUsers` bằng 15
 
 ### Requirement: Liệt kê gói có phân trang và tìm theo mã hoặc tên
-`GET /api/v1/packages` MUST hỗ trợ `page`, `limit`, lọc `status` và tìm `search` theo chuỗi con trong mã hoặc tên gói, không phân biệt hoa thường. Kết quả MUST có danh sách và `pagination` gồm `page`, `limit`, `total`, `totalPages`, `hasPrevious`, `hasNext`; các bộ lọc kết hợp với nhau. `hasPrevious` MUST bằng `true` khi `page > 1`; `hasNext` MUST bằng `true` khi `page < totalPages`. Khi không có kết quả, `totalPages` bằng 0 và cả hai cờ bằng `false` ở trang đầu.
+`GET /api/v1/packages` MUST hỗ trợ `page`, `items_per_page`, lọc `status` và tìm `search` theo chuỗi con trong mã hoặc tên gói, không phân biệt hoa thường. Kết quả MUST có danh sách và `pagination` gồm `page`, `limit`, `total`, `totalPages`, `hasPrevious`, `hasNext`; các bộ lọc kết hợp với nhau. `hasPrevious` MUST bằng `true` khi `page > 1`; `hasNext` MUST bằng `true` khi `page < totalPages`. Khi không có kết quả, `totalPages` bằng 0 và cả hai cờ bằng `false` ở trang đầu.
 
 #### Scenario: Tìm gói theo mã hoặc tên và trạng thái
 - **WHEN** SUPERADMIN tìm `search=pro` và `status=ACTIVE`
@@ -97,7 +97,11 @@ Mỗi gói MUST lưu giới hạn tối đa người dùng của một tenant nh
 - **THEN** hệ thống chỉ cập nhật nếu điều kiện INACTIVE và không có tenant tham chiếu được bảo đảm trong transaction; không để gói ACTIVE hoặc đang được tenant sử dụng bị cập nhật nội dung sau khi thao tác kia hoàn tất trước
 
 ### Requirement: Thay đổi trạng thái gói
-`PATCH /api/v1/packages/:id/status` MUST chỉ nhận trạng thái `ACTIVE` hoặc `INACTIVE`. Route này không sửa thông tin, giới hạn hay quyền của gói.
+`PATCH /api/v1/packages/:id/status` MUST chỉ nhận trạng thái `ACTIVE` hoặc `INACTIVE`. Route này không sửa thông tin, giới hạn hay quyền của gói. Gói còn đăng ký tham chiếu, kể cả đăng ký `PENDING`, MUST NOT chuyển sang `INACTIVE`.
+
+#### Scenario: Ngừng hoạt động gói đang được dùng
+- **WHEN** SUPERADMIN chuyển sang `INACTIVE` một gói còn đăng ký tham chiếu
+- **THEN** API trả 409 với `code` là `PACKAGE_IN_USE` và gói giữ nguyên trạng thái
 
 #### Scenario: Đổi trạng thái
 - **WHEN** SUPERADMIN gửi trạng thái hợp lệ cho gói tồn tại
@@ -129,6 +133,13 @@ Mỗi gói MUST lưu giới hạn tối đa người dùng của một tenant nh
 #### Scenario: Gán tenant đồng thời với xóa
 - **WHEN** một thao tác gắn tenant vào gói xảy ra đồng thời với yêu cầu xóa gói
 - **THEN** hệ thống không để tồn tại tenant tham chiếu đến gói đã xóa
+
+### Requirement: Xóa cứng nhiều gói
+`DELETE /api/v1/packages/bulk` MUST nhận `selectedIds` gồm 1–100 UUID không lặp, xóa cứng các gói `INACTIVE` không có đăng ký tham chiếu cùng liên kết quyền của chúng, và trả `count` là số gói đã xóa. Gói không đủ điều kiện hoặc không tồn tại MUST được bỏ qua.
+
+#### Scenario: Lô có gói đang hoạt động
+- **WHEN** lô gồm một gói `INACTIVE` không có đăng ký và một gói `ACTIVE`
+- **THEN** chỉ gói `INACTIVE` bị xóa và `count` là 1
 
 ### Requirement: Mã lỗi nghiệp vụ package ổn định
 Các nhánh lỗi nghiệp vụ hiện có của module package MUST bổ sung trường chuỗi `code` ở cấp cao nhất của response theo mẫu auth và danh mục trong `design.md`. Phần bổ sung MUST chỉ thực hiện trên BE, giữ nguyên HTTP status, message, các trường response hiện có và logic nghiệp vụ core; FE ánh xạ thông báo ở đợt sau.

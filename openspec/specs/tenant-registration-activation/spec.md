@@ -51,11 +51,11 @@ API MUST chỉ chuyển đăng ký `PENDING` sang `ACTIVE` một lần. Đăng k
 Kích hoạt MUST tạo một user `ACTIVE` gắn với tenant của đăng ký, role `ADMIN`, dùng tên và email hiện tại của tenant. Mật khẩu ban đầu MUST là `123456789`, chỉ lưu dưới dạng băm và không trả bản băm cho client.
 
 #### Scenario: Tạo ADMIN thành công
-- **WHEN** đăng ký hợp lệ được kích hoạt và email tenant chưa thuộc user khác
+- **WHEN** đăng ký hợp lệ được kích hoạt và email tenant chưa thuộc user khác chưa `DELETED`
 - **THEN** một tài khoản ADMIN được tạo với `tenantId`, `name`, `email`, `role` và `status` tương ứng
 
 #### Scenario: Email đã được dùng
-- **WHEN** email tenant đã thuộc một user trong hệ thống
+- **WHEN** email tenant đã thuộc một user chưa `DELETED` trong hệ thống
 - **THEN** API trả `409`, không tái sử dụng user đó và không kích hoạt đăng ký
 
 ### Requirement: Sao chép quyền của gói cho tenant

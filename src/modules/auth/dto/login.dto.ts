@@ -11,7 +11,9 @@ export class LoginDto {
 
   @ApiProperty({
     example: 'your-password',
-    description: 'Mật khẩu tài khoản.',
+    description: 'Mật khẩu tài khoản, tối đa 128 ký tự.',
+    maxLength: 128,
+    format: 'password',
   })
   @IsString()
   @IsNotEmpty()

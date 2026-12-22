@@ -7,7 +7,7 @@ Cung cấp quản lý role và quyền trong từng tenant cho SUPERADMIN và AD
 ## Requirements
 
 ### Requirement: Xác thực người quản trị hiện hành
-Tám thao tác Tenant RBAC MUST yêu cầu session hợp lệ và tài khoản hiện tại ACTIVE. SUPERADMIN MUST quản lý được mọi tenant qua route chọn tenant; ADMIN MUST quản lý tenant lấy từ user.tenant_id của tài khoản đang đăng nhập qua route không có tenant_id. Role khác hoặc null MUST không có quyền quản lý RBAC.
+Mọi thao tác Tenant RBAC MUST yêu cầu session hợp lệ và tài khoản hiện tại ACTIVE. SUPERADMIN MUST quản lý được mọi tenant qua route chọn tenant; ADMIN MUST quản lý tenant lấy từ user.tenant_id của tài khoản đang đăng nhập qua route không có tenant_id. Role khác hoặc null MUST không có quyền quản lý RBAC.
 
 #### Scenario: SUPERADMIN quản lý tenant bất kỳ
 - **WHEN** SUPERADMIN ACTIVE gọi route /api/v1/tenants/{tenant_id}/... với tenant tồn tại
@@ -56,18 +56,37 @@ Mọi thao tác MUST giới hạn vào tenant đã xác định từ URL của S
 - **THEN** trả 400 và không ghi dữ liệu
 
 ### Requirement: Danh mục quyền snapshot tenant
-GET {rbac_prefix}/permissions MUST trả quyền từ snapshot tenant hiện hành, gồm code, name, description, groupCode và displayOrder; sắp displayOrder tăng dần rồi code tăng dần. API MUST NOT đọc danh sách quyền trực tiếp từ cấu hình gói để thay thế snapshot.
+GET {rbac_prefix}/permissions MUST trả data gồm items và totalPermissions, là các quyền gán được cho role trong snapshot tenant hiện hành. Mỗi item gồm code, name, description, groupCode và displayOrder; sắp displayOrder tăng dần rồi code tăng dần. Quyền thuộc nhóm user và role MUST NOT xuất hiện. API MUST NOT đọc danh sách quyền trực tiếp từ cấu hình gói để thay thế snapshot.
 
 #### Scenario: Cấu hình gói khác snapshot
 - **WHEN** gói được sửa nhưng snapshot tenant chưa được thay bởi luồng đổi gói
 - **THEN** API trả quyền trong snapshot tenant, không trả thêm quyền vừa sửa ở gói
 
+#### Scenario: Snapshot có quyền quản lý user và role
+- **WHEN** snapshot có `user.read`, `role.create` và `article.create`
+- **THEN** items chỉ có `article.create` và totalPermissions là 1
+
 #### Scenario: Snapshot rỗng
 - **WHEN** tenant tồn tại nhưng không có quyền snapshot
-- **THEN** trả 200 với danh sách rỗng, không tự gán gói hoặc kích hoạt đăng ký
+- **THEN** trả 200 với items rỗng và totalPermissions là 0, không tự gán gói hoặc kích hoạt đăng ký
+
+### Requirement: Danh sách role theo trang
+GET {rbac_prefix}/roles MUST nhận page (mặc định 1), items_per_page (mặc định 20, từ 1 đến 100) và search tùy chọn; chỉ trả role thuộc tenant, sắp created_at DESC rồi id DESC, tìm code/name không phân biệt hoa thường. data MUST gồm items và pagination với page, limit, total, totalPages, hasPrevious, hasNext.
+
+#### Scenario: Xem một trang
+- **WHEN** tenant có 25 role và gọi page=2
+- **THEN** items có 5 role còn lại, total là 25, hasPrevious là true và hasNext là false
+
+#### Scenario: Role hệ thống
+- **WHEN** gọi danh sách theo trang
+- **THEN** không có role hệ thống nào trong items và total
 
 ### Requirement: Danh sách role theo cursor
-GET {rbac_prefix}/roles MUST nhận cursor, limit và search tùy chọn; mặc định limit 20, tối đa 100. API MUST chỉ trả role tenant, sắp created_at DESC rồi id DESC, tìm code/name không phân biệt hoa thường và trả data gồm items, nextCursor, hasMore; không yêu cầu tổng số lượng.
+GET {rbac_prefix}/roles/cursor MUST nhận cursor, items_per_page và search tùy chọn; mặc định items_per_page 20, tối đa 100. API MUST chỉ trả role tenant và role hệ thống ADMIN (tenant_id null), sắp chung created_at DESC rồi id DESC, tìm code/name không phân biệt hoa thường và trả data gồm items, nextCursor, hasMore; không yêu cầu tổng số lượng. Role ADMIN MUST theo cùng thứ tự, điều kiện search và items_per_page như role khác.
+
+#### Scenario: Role ADMIN không khớp search
+- **WHEN** search không khớp code hoặc name của role ADMIN
+- **THEN** role ADMIN không có trong items
 
 #### Scenario: Tải trang đầu và tiếp theo
 - **WHEN** gọi không cursor rồi gọi lại bằng nextCursor với cùng search
@@ -82,7 +101,7 @@ GET {rbac_prefix}/roles MUST nhận cursor, limit và search tùy chọn; mặc 
 - **THEN** tải tiếp không bỏ sót do làm tròn thời gian và dùng id để phân định khi thời gian bằng nhau
 
 ### Requirement: Kiểm tra tham số phân trang
-API danh sách role MUST từ chối cursor sai định dạng/phiên bản, cursor không khớp tenant hoặc search, limit ngoài 1–100 và query không hỗ trợ bằng 400. Cursor MUST NOT được coi là quyền truy cập. Thay search MUST bắt đầu lại không cursor.
+API danh sách role MUST từ chối cursor sai định dạng/phiên bản, cursor không khớp tenant hoặc search, page không phải số nguyên dương, items_per_page ngoài 1–100 và query không hỗ trợ bằng 400. Cursor MUST NOT được coi là quyền truy cập. Thay search MUST bắt đầu lại không cursor.
 
 #### Scenario: Tái sử dụng cursor sai phạm vi
 - **WHEN** người gọi có quyền truy cập nhưng dùng cursor của tenant khác hoặc search khác
@@ -100,11 +119,15 @@ POST {rbac_prefix}/roles MUST nhận code, name, description tùy chọn và per
 - **THEN** mỗi tenant có role riêng với ID và quyền độc lập
 
 ### Requirement: Quyền cấu hình hợp lệ
-Khi tạo hoặc gửi permissionCodes trong PATCH, danh sách MUST gồm mã không trùng, phân biệt hoa thường và đều thuộc snapshot tenant hiện hành. Mã sai/không còn trong gói MUST trả 400. Danh sách rỗng MUST được chấp nhận; thao tác MUST không tạo danh mục quyền mới.
+Khi tạo hoặc gửi permissionCodes trong PATCH, danh sách MUST gồm mã không trùng, phân biệt hoa thường và đều thuộc snapshot tenant hiện hành. Mã sai/không còn trong gói, hoặc thuộc nhóm user và role, MUST trả 400. Danh sách rỗng MUST được chấp nhận; thao tác MUST không tạo danh mục quyền mới.
 
 #### Scenario: Quyền ngoài snapshot
 - **WHEN** request chứa mã chỉ có trong catalog hoặc gói khác nhưng không có trong snapshot tenant
 - **THEN** trả 400 và không cập nhật một phần role hoặc quyền
+
+#### Scenario: Quyền quản lý user hoặc role
+- **WHEN** request chứa `user.read` có trong snapshot tenant
+- **THEN** trả 400 với `code` là `TENANT_RBAC_PERMISSION_NOT_ASSIGNABLE` và không ghi dữ liệu
 
 #### Scenario: Role không có quyền
 - **WHEN** tạo role với permissionCodes rỗng
@@ -133,7 +156,7 @@ PATCH {rbac_prefix}/roles/{id} MUST nhận ít nhất một trong code, name, de
 - **THEN** lần lượt giữ nguyên cấu hình quyền hoặc xóa toàn bộ quyền cấu hình, không làm thay đổi users.role_id
 
 ### Requirement: Bảo vệ role hệ thống
-Role dùng chung không thuộc tenant MUST không xuất hiện trong danh sách và không được sửa/xóa qua module này. Code SUPERADMIN và ADMIN MUST bị cấm cho role tenant sau chuẩn hóa. Module MUST giữ UUID và user liên kết của role chung SUPERADMIN/ADMIN/EDITOR hiện hữu.
+Role dùng chung không thuộc tenant MUST không xuất hiện trong danh sách theo trang và không được sửa/xóa qua module này. Code SUPERADMIN và ADMIN MUST bị cấm cho role tenant sau chuẩn hóa. Module MUST giữ UUID và user liên kết của role chung SUPERADMIN/ADMIN/EDITOR hiện hữu.
 
 #### Scenario: Giả danh role đặc quyền
 - **WHEN** tạo/sửa role tenant với code admin hoặc superadmin sau chuẩn hóa
@@ -210,12 +233,23 @@ Mỗi thao tác ghi MUST kiểm tra và ghi trên trạng thái hiện hành tro
 - **THEN** validation quyền dựa trên snapshot theo thứ tự transaction đã được tuần tự hóa; quyền ngoài gói sau hạ không có hiệu lực
 
 ### Requirement: Tương thích quản lý user và đăng ký hiện có
-Các API quản lý user/đăng ký hiện có MUST giữ hợp đồng tạo ADMIN/EDITOR, hạn mức, ADMIN ACTIVE duy nhất, tenant user cố định và PATCH thông tin user bị loại bỏ. Việc đổi role qua hai API RBAC mới MUST NOT mở lại PATCH /api/v1/users/{id} hoặc chuyển tenant user.
+Các API quản lý user/đăng ký hiện có MUST giữ hợp đồng tạo ADMIN/EDITOR, hạn mức, ADMIN ACTIVE duy nhất và tenant user cố định. Role của user đổi được qua hai API RBAC hoặc qua PATCH user theo `tenant-user-management`; cả hai MUST NOT chuyển tenant của user.
 
 #### Scenario: Tạo user và kích hoạt tenant sau migration
 - **WHEN** tạo user ADMIN/EDITOR hoặc kích hoạt đăng ký tenant
 - **THEN** dùng đúng role chung tương ứng, không nhầm với code trùng của role tenant, giữ các điều kiện nghiệp vụ hiện có
 
-#### Scenario: PATCH thông tin user vẫn bị loại bỏ
-- **WHEN** gọi PATCH /api/v1/users/{id} sau khi thêm module RBAC
-- **THEN** vẫn trả 404; thay role chỉ thực hiện qua endpoint RBAC mới trong phạm vi cho phép
+#### Scenario: Đổi role qua PATCH user
+- **WHEN** gọi PATCH /api/v1/users/{id} với role_id hợp lệ
+- **THEN** role của user đổi theo quy tắc của `tenant-user-management` và tenant giữ nguyên
+
+### Requirement: Cache dữ liệu đọc RBAC
+Danh mục quyền, danh sách role và chi tiết role MAY được trả từ cache Redis tối đa 1 giờ. Tạo, sửa, xóa role, kích hoạt đăng ký và đổi gói MUST làm mất hiệu lực cache này sau commit. Redis lỗi khi đọc hoặc ghi cache MUST NOT làm request đọc thất bại.
+
+#### Scenario: Đọc sau khi sửa role
+- **WHEN** role vừa được sửa thành công và danh sách được đọc lại
+- **THEN** kết quả phản ánh dữ liệu mới
+
+#### Scenario: Redis không đọc được cache
+- **WHEN** đọc cache RBAC lỗi
+- **THEN** API đọc thẳng database và trả kết quả bình thường

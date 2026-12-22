@@ -11,10 +11,11 @@ Hệ thống MUST seed cố định đúng một bản ghi cho mỗi mã quyền
 
 #### Scenario: Khởi tạo danh mục
 - **WHEN** hệ thống được triển khai với danh mục quyền gốc
-- **THEN** có đủ 68 mã quyền dưới đây, không trùng mã và không có quyền quản trị nền tảng như `tenant.create` trong danh mục
+- **THEN** có đủ 67 mã quyền dưới đây, không trùng mã và không có quyền quản trị nền tảng như `tenant.create` trong danh mục
 
 | Nhóm | Mã quyền | Tên hiển thị |
 |---|---|---|
+| Tổng quan | `dashboard.read` | Xem dashboard |
 | Người dùng | `user.read` | Xem người dùng |
 | Người dùng | `user.create` | Tạo người dùng |
 | Người dùng | `user.change_role` | Đổi vai trò người dùng |
@@ -36,6 +37,7 @@ Hệ thống MUST seed cố định đúng một bản ghi cho mỗi mã quyền
 | Category | `category.restore` | Khôi phục category |
 | Category | `category.reorder` | Sắp xếp category |
 | Category | `category.purge` | Xóa vĩnh viễn category |
+| Category | `category.trash.read` | Xem thùng rác category |
 | Section | `section.read` | Xem section |
 | Section | `section.create` | Tạo section |
 | Section | `section.update` | Sửa section |
@@ -43,13 +45,12 @@ Hệ thống MUST seed cố định đúng một bản ghi cho mỗi mã quyền
 | Section | `section.restore` | Khôi phục section |
 | Section | `section.move` | Chuyển section sang category khác |
 | Section | `section.purge` | Xóa vĩnh viễn section |
+| Section | `section.trash.read` | Xem thùng rác section |
 | Bài viết | `article.create` | Tạo bài viết |
 | Bài viết | `article.read.own` | Xem bài viết của mình |
 | Bài viết | `article.read.all` | Xem mọi bài viết |
 | Bài viết | `article.update.own` | Sửa bài viết của mình |
 | Bài viết | `article.update.all` | Sửa mọi bài viết |
-| Bài viết | `article.preview.own` | Xem trước bài viết của mình |
-| Bài viết | `article.preview.all` | Xem trước mọi bài viết |
 | Bài viết | `article.delete.own` | Xóa mềm bài viết của mình |
 | Bài viết | `article.delete.all` | Xóa mềm mọi bài viết |
 | Bài viết | `article.restore.own` | Khôi phục bài viết của mình |
@@ -59,11 +60,11 @@ Hệ thống MUST seed cố định đúng một bản ghi cho mỗi mã quyền
 | Bài viết | `article.move.all` | Chuyển mọi bài viết sang section khác |
 | Bài viết | `article.revision.read.own` | Xem lịch sử bài viết của mình |
 | Bài viết | `article.revision.read.all` | Xem lịch sử mọi bài viết |
-| Bài viết | `article.revision.restore.own` | Khôi phục phiên bản bài viết của mình |
-| Bài viết | `article.revision.restore.all` | Khôi phục phiên bản mọi bài viết |
 | Bài viết | `article.purge.own` | Xóa vĩnh viễn bài viết của mình |
 | Bài viết | `article.purge.all` | Xóa vĩnh viễn mọi bài viết |
 | Bài viết | `article.change_owner` | Chuyển quyền sở hữu bài viết |
+| Bài viết | `article.trash.read.own` | Xem thùng rác bài viết của mình |
+| Bài viết | `article.trash.read.all` | Xem thùng rác mọi bài viết |
 | Duyệt bài | `review.submit.own` | Gửi hoặc rút duyệt bài viết của mình |
 | Duyệt bài | `review.submit.all` | Gửi hoặc rút duyệt mọi bài viết |
 | Duyệt bài | `review.queue.read` | Xem hàng đợi duyệt bài |
@@ -98,11 +99,11 @@ Hệ thống MUST cung cấp `GET /api/v1/system-permissions` và MUST chỉ cho
 
 #### Scenario: SUPERADMIN lấy danh sách
 - **WHEN** tài khoản SUPERADMIN đang hoạt động gọi GET với session hợp lệ
-- **THEN** `data` là mảng 68 phần tử; mỗi phần tử có `code`, `name`, `description`, `groupCode`, `displayOrder` và kết quả được sắp xếp ổn định
+- **THEN** `data` là mảng 67 phần tử; mỗi phần tử có `code`, `name`, `description`, `groupCode`, `displayOrder` và kết quả được sắp xếp ổn định
 
 #### Scenario: Danh sách không phụ thuộc quyền đang được cấp
 - **WHEN** quyền trong bảng phân quyền vai trò hiện có thay đổi
-- **THEN** GET vẫn trả đầy đủ 68 bản ghi của danh mục quyền gốc
+- **THEN** GET vẫn trả đầy đủ 67 bản ghi của danh mục quyền gốc
 
 #### Scenario: Không có session hợp lệ
 - **WHEN** request GET thiếu session hợp lệ hoặc tài khoản không còn hoạt động

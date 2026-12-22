@@ -40,7 +40,7 @@ Hệ thống MUST chỉ hạ đăng ký `ACTIVE` từ gói mã `HC_PRO` sang gó
 - **THEN** API trả `409` và không thay đổi đăng ký hay quyền tenant
 
 ### Requirement: Đánh dấu tenant vượt giới hạn user
-Khi chuyển gói, hệ thống MUST đếm user của tenant có trạng thái `ACTIVE` hoặc `INACTIVE` (không tính `DELETED`) và so sánh với `max_users` của gói đích. Hệ thống MUST NOT xóa hay sửa user. Tenant đang `INACTIVE` hoặc `DELETED` MUST giữ nguyên trạng thái.
+Khi chuyển gói, hệ thống MUST đếm user của tenant có trạng thái `ACTIVE`, `INACTIVE` hoặc `RETAINED` (không tính `DELETED`) và so sánh với `max_users` của gói đích. Hệ thống MUST NOT xóa hay sửa user, trừ việc đưa user `RETAINED` về `ACTIVE` khi tenant hết `EXCEEDED`. Tenant đang `INACTIVE` hoặc `DELETED` MUST giữ nguyên trạng thái.
 
 #### Scenario: Hạ gói khi số user vượt giới hạn
 - **WHEN** tenant `ACTIVE` được hạ gói và số user được tính lớn hơn `max_users` của `HC_FREE`
@@ -52,7 +52,7 @@ Khi chuyển gói, hệ thống MUST đếm user của tenant có trạng thái 
 
 #### Scenario: Nâng gói đủ chỗ cho số user
 - **WHEN** tenant `EXCEEDED` được nâng gói và số user được tính không vượt `max_users` của `HC_PRO`
-- **THEN** trạng thái tenant trở thành `ACTIVE`
+- **THEN** trạng thái tenant trở thành `ACTIVE` và mọi user `RETAINED` về `ACTIVE`
 
 #### Scenario: Nâng gói vẫn không đủ chỗ
 - **WHEN** tenant `EXCEEDED` được nâng gói nhưng số user được tính vẫn lớn hơn `max_users` của `HC_PRO`

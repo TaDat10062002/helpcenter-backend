@@ -178,7 +178,7 @@ Hệ thống MUST khôi phục các category `DELETED` được chọn (1–100)
 - **THEN** API trả 409 và cả hai vẫn trong thùng rác
 
 ### Requirement: Xóa vĩnh viễn theo lô
-Hệ thống MUST xóa hẳn các category `DELETED` được chọn (1–100), bỏ qua ID khác, và trả số bản ghi đã xóa. Mọi section của các category đó, bất kể `status`, MUST bị xóa vĩnh viễn trong cùng thao tác; nếu một bước lỗi thì không có gì bị xóa. `count` chỉ tính category.
+Hệ thống MUST xóa hẳn các category `DELETED` được chọn (1–100), bỏ qua ID khác, và trả số bản ghi đã xóa. Mọi section và bài viết của các category đó, bất kể `status`, cùng mọi phiên bản bài viết MUST bị xóa vĩnh viễn trong cùng thao tác; nếu một bước lỗi thì không có gì bị xóa. `count` chỉ tính category.
 
 #### Scenario: Lô có category đang dùng
 - **WHEN** lô gồm một category `DELETED` và một category `PUBLIC`
@@ -192,12 +192,16 @@ Hệ thống MUST xóa hẳn các category `DELETED` được chọn (1–100), 
 - **WHEN** user xóa vĩnh viễn category `DELETED` có một section `PUBLIC` và một section `PRIVATE`
 - **THEN** category và cả hai section biến mất hẳn và `count` là 1
 
+#### Scenario: Category còn bài viết
+- **WHEN** user xóa vĩnh viễn category `DELETED` có section chứa một bài `PUBLISHED` và một bài `DELETED`
+- **THEN** category, section, cả hai bài và mọi phiên bản của chúng biến mất hẳn và `count` là 1
+
 ### Requirement: Sắp xếp thứ tự hiển thị
-Hệ thống MUST nhận `orderedIds` (1–100 ID không lặp) và gán lại các vị trí mà những category đó đang giữ theo đúng thứ tự gửi lên. Category tạo mới hoặc khôi phục MUST nằm cuối thứ tự hiển thị. Sắp xếp là một lần cập nhật: các category được gửi lên MUST đứng đầu danh sách quản trị.
+Hệ thống MUST nhận `orderedIds` (1–100 ID không lặp) và gán lại các vị trí mà những category đó đang giữ theo đúng thứ tự gửi lên. Category tạo mới hoặc khôi phục MUST nằm cuối thứ tự hiển thị. Sắp xếp MUST NOT đổi `updatedAt`, nên thứ tự danh sách quản trị giữ nguyên.
 
 #### Scenario: Đổi thứ tự
 - **WHEN** thứ tự hiện tại là A, B, C và client gửi `[C, A, B]`
-- **THEN** `position` của C, A, B tăng dần theo thứ tự đó và đầu danh sách quản trị là C, A, B
+- **THEN** `position` của C, A, B tăng dần theo thứ tự đó, còn `updatedAt` và thứ tự danh sách quản trị không đổi
 
 #### Scenario: Có ID không hợp lệ
 - **WHEN** `orderedIds` chứa ID đã xóa hoặc thuộc tenant khác

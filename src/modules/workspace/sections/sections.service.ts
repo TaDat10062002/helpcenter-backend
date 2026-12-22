@@ -6,7 +6,11 @@ import type { ListSectionsQueryDto } from './dto/list-sections-query.dto.js';
 import type { ListTrashedSectionsQueryDto } from './dto/list-trashed-sections-query.dto.js';
 import type { UpdateSectionDto } from './dto/update-section.dto.js';
 import { SectionErrorCode, sectionError } from './errors/section-errors.js';
-import { SectionsRepository, type SectionRow } from './sections.repository.js';
+import {
+  SectionsRepository,
+  type SectionRow,
+  type SectionListStatus,
+} from './sections.repository.js';
 
 // The tenant every operation is limited to, and the user it is recorded as.
 export interface SectionScope {
@@ -130,10 +134,14 @@ export class SectionsService {
     return this.page(scope, query, 'DELETED');
   }
 
+  listHidden(scope: SectionScope, query: ListTrashedSectionsQueryDto) {
+    return this.page(scope, query, 'HIDDEN');
+  }
+
   private async page(
     { tenantId }: SectionScope,
     query: ListTrashedSectionsQueryDto,
-    status: 'PUBLIC' | 'PRIVATE' | 'DELETED' | undefined,
+    status: SectionListStatus,
   ) {
     const page = Number(query.page ?? 1);
     const limit = Number(query.items_per_page ?? 10);

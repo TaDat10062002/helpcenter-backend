@@ -7,7 +7,7 @@ Bảo vệ mọi endpoint của API bằng một lớp phân quyền thống nh�
 ## Requirements
 
 ### Requirement: Mặc định yêu cầu đăng nhập
-Mọi endpoint dưới `/api/v1` MUST yêu cầu session hợp lệ của user ACTIVE, trừ endpoint được khai báo công khai. Các endpoint công khai gồm `POST /auth/login`, `POST /auth/forgot-password` và `POST /auth/reset-password`. Request thiếu session hoặc session không còn hợp lệ MUST bị từ chối với 401 trước khi vào controller.
+Mọi endpoint dưới `/api/v1` MUST yêu cầu session hợp lệ của tài khoản đủ điều kiện truy cập theo `staff-session-auth`, trừ endpoint được khai báo công khai. Các endpoint công khai gồm `POST /auth/login`, `POST /auth/forgot-password`, `POST /auth/reset-password` và `GET /avatars/{path}`. Request thiếu session hoặc session không còn hợp lệ MUST bị từ chối với 401 trước khi vào controller.
 
 #### Scenario: Gọi endpoint bảo vệ khi chưa đăng nhập
 - **WHEN** client gọi `GET /api/v1/tenants` không kèm cookie session
@@ -22,7 +22,7 @@ Mọi endpoint dưới `/api/v1` MUST yêu cầu session hợp lệ của user A
 - **THEN** endpoint đó vẫn yêu cầu session hợp lệ
 
 #### Scenario: User đã bị vô hiệu hoá
-- **WHEN** user có session nhưng trạng thái không còn ACTIVE, và cache identity đã hết hạn hoặc bị xoá
+- **WHEN** user có session nhưng không còn đủ điều kiện truy cập, và cache identity đã hết hạn hoặc bị xoá
 - **THEN** API trả 401
 
 ### Requirement: Nạp identity từ Redis ở mỗi request
@@ -91,15 +91,15 @@ SUPERADMIN MUST NOT được truy cập endpoint thuộc module của ADMIN, g�
 - **WHEN** identity có `tenantId = null` nhưng permissions chứa mã endpoint yêu cầu
 - **THEN** API trả 403
 
-### Requirement: Kiểm tra vai trò ADMIN cho API RBAC của tenant
-Endpoint `/api/v1/tenant/...` quản lý role của tenant MUST chỉ cho phép user có role ADMIN và thuộc một tenant. Nghiệp vụ RBAC hiện có MUST giữ nguyên.
+### Requirement: Kiểm tra vai trò ADMIN cho API quản trị tenant
+Endpoint `/api/v1/tenant/...` quản lý role và user của tenant MUST chỉ cho phép user có role ADMIN và thuộc một tenant. Nghiệp vụ RBAC hiện có MUST giữ nguyên.
 
 #### Scenario: ADMIN quản lý role
 - **WHEN** ADMIN ACTIVE của tenant gọi `GET /api/v1/tenant/roles`
 - **THEN** request được chuyển vào controller
 
 #### Scenario: Role tuỳ chỉnh gọi API RBAC
-- **WHEN** user mang role tenant tuỳ chỉnh gọi `POST /api/v1/tenant/roles`
+- **WHEN** user mang role tenant tuỳ chỉnh gọi `POST /api/v1/tenant/roles` hoặc `GET /api/v1/tenant/users`
 - **THEN** API trả 403
 
 ### Requirement: Kiểm tra mã quyền cho endpoint
@@ -142,20 +142,20 @@ Quyền không thuộc gói hiện hành MUST NOT được cấp, kể cả vớ
 - **THEN** API trả 403
 
 ### Requirement: Endpoint workspace stub để kiểm thử phân quyền
-Hệ thống MUST cung cấp endpoint stub dưới `/api/v1/workspace/` cho các nhóm articles, sections, media, reviews, chatbot và tenant-settings. Mỗi endpoint MUST khai báo mã quyền tenant tương ứng trong catalog.
+Hệ thống MUST cung cấp endpoint stub dưới `/api/v1/workspace/` cho các nhóm media, reviews, chatbot và tenant-settings. Mỗi endpoint MUST khai báo mã quyền tenant tương ứng trong catalog.
 
 Khi guard cho qua, endpoint MUST trả 200 với tên action và danh sách mã quyền yêu cầu. Endpoint MUST NOT đọc hoặc ghi dữ liệu nghiệp vụ.
 
 #### Scenario: Role có quyền gọi endpoint stub
-- **WHEN** user có `{ "section.create": true }` gọi `POST /api/v1/workspace/sections`
-- **THEN** API trả 200 với `data` chứa action `section.create`, mã quyền yêu cầu, và không tạo bản ghi nào trong database
+- **WHEN** user có `{ "media.upload": true }` gọi `POST /api/v1/workspace/media`
+- **THEN** API trả 200 với `data` chứa action `media.upload`, mã quyền yêu cầu, và không tạo bản ghi nào trong database
 
 #### Scenario: Role thiếu quyền gọi endpoint stub
-- **WHEN** user không có `section.create` gọi `POST /api/v1/workspace/sections`
+- **WHEN** user không có `media.upload` gọi `POST /api/v1/workspace/media`
 - **THEN** API trả 403 `AUTHZ_PERMISSION_DENIED`
 
 #### Scenario: Endpoint stub yêu cầu một trong cặp own/all
-- **WHEN** user chỉ có `article.update.own` gọi `PATCH /api/v1/workspace/articles/:id`
+- **WHEN** user chỉ có `media.delete.own` gọi `DELETE /api/v1/workspace/media/:id`
 - **THEN** API trả 200. Stub không kiểm tra chủ sở hữu bản ghi.
 
 #### Scenario: Gói không có tính năng chatbot
@@ -167,7 +167,7 @@ Khi guard cho qua, endpoint MUST trả 200 với tên action và danh sách mã 
 - **THEN** API trả 403
 
 #### Scenario: Chưa đăng nhập gọi endpoint stub
-- **WHEN** client không có session gọi `GET /api/v1/workspace/articles`
+- **WHEN** client không có session gọi `GET /api/v1/workspace/media`
 - **THEN** API trả 401
 
 ### Requirement: Phản hồi lỗi phân quyền thống nhất

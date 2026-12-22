@@ -167,7 +167,7 @@ export class CategoriesController {
   @ApiOperation({
     summary: 'Change the display order (category.reorder)',
     description:
-      'The given categories swap the positions they already hold to match the order sent.',
+      'The given categories swap the positions they already hold to match the order sent. updatedAt does not change.',
   })
   @ApiBody({
     type: ReorderCategoriesDto,
@@ -265,7 +265,7 @@ export class CategoriesController {
   @ApiOperation({
     summary: 'Permanently delete categories in the trash (category.purge)',
     description:
-      'IDs that are not in the trash are skipped. WARNING: every section of these categories, including PUBLIC and PRIVATE ones that were never moved to the trash, is permanently deleted with them and cannot be recovered.',
+      'IDs that are not in the trash are skipped. WARNING: every section and article of these categories, including published articles and those never moved to the trash, is permanently deleted with them and cannot be recovered.',
   })
   @ApiOkResponse({
     description: 'Number of categories removed.',
