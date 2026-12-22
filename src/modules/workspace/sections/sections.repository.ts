@@ -25,6 +25,11 @@ export type SectionRow = Prisma.sectionsGetPayload<{
   select: typeof sectionSelect;
 }>;
 
+// A section is live only while its category is live too.
+const inLiveCategory = {
+  category: { status: { not: 'DELETED' } },
+} satisfies Prisma.sectionsWhereInput;
+
 const uuids = (ids: string[]) =>
   Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`));
 
@@ -37,6 +42,9 @@ const notAllowed = () =>
     'Section status does not allow this operation.',
     409,
   );
+
+const categoryDeleted = () =>
+  sectionError(SectionErrorCode.CATEGORY_DELETED, 'Category is deleted.', 409);
 
 @Injectable()
 export class SectionsRepository {
@@ -69,6 +77,8 @@ export class SectionsRepository {
     const where: Prisma.sectionsWhereInput = {
       tenant_id: tenantId,
       status: status ?? { not: 'DELETED' },
+      // The trash also shows sections whose category is deleted.
+      ...(status === 'DELETED' ? {} : inLiveCategory),
       ...(categoryId ? { category_id: categoryId } : {}),
       // Prisma leaves LIKE wildcards as they are, so escape them here.
       ...(search
@@ -112,10 +122,15 @@ export class SectionsRepository {
     return this.write(tenantId, async (tx) => {
       const current = await tx.sections.findFirst({
         where: { id, tenant_id: tenantId },
-        select: { status: true, category_id: true },
+        select: {
+          status: true,
+          category_id: true,
+          category: { select: { status: true } },
+        },
       });
       if (!current) throw notFound();
       if (current.status === 'DELETED') throw notAllowed();
+      if (current.category.status === 'DELETED') throw categoryDeleted();
       await this.assertUnique(tx, tenantId, current.category_id, data, id);
       return tx.sections.update({
         where: { id },
@@ -136,10 +151,17 @@ export class SectionsRepository {
     return this.write(tenantId, async (tx) => {
       const current = await tx.sections.findFirst({
         where: { id, tenant_id: tenantId },
-        select: { status: true, category_id: true, name: true, slug: true },
+        select: {
+          status: true,
+          category_id: true,
+          name: true,
+          slug: true,
+          category: { select: { status: true } },
+        },
       });
       if (!current) throw notFound();
       if (current.status === 'DELETED') throw notAllowed();
+      if (current.category.status === 'DELETED') throw categoryDeleted();
       if (current.category_id === categoryId)
         throw sectionError(
           SectionErrorCode.SAME_CATEGORY,
@@ -162,6 +184,7 @@ export class SectionsRepository {
         tenant_id: tenantId,
         id: { in: ids },
         status: { not: 'DELETED' },
+        ...inLiveCategory,
       },
       data: {
         status: 'DELETED',
@@ -185,11 +208,7 @@ export class SectionsRepository {
       });
       if (!rows.length) return { count: 0 };
       if (rows.some((row) => row.category.status === 'DELETED'))
-        throw sectionError(
-          SectionErrorCode.CATEGORY_DELETED,
-          'Category is deleted.',
-          409,
-        );
+        throw categoryDeleted();
       const restored = rows.map((row) => row.id);
       const conflicts = await this.findRestoreConflicts(
         tx,
@@ -249,12 +268,7 @@ export class SectionsRepository {
         'Category not found.',
         404,
       );
-    if (category.status === 'DELETED')
-      throw sectionError(
-        SectionErrorCode.CATEGORY_DELETED,
-        'Category is deleted.',
-        409,
-      );
+    if (category.status === 'DELETED') throw categoryDeleted();
   }
 
   private async assertUnique(

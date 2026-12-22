@@ -79,7 +79,7 @@ Khi tạo, sửa, chuyển và khôi phục, hệ thống MUST từ chối với
 - **THEN** section được tạo
 
 ### Requirement: Sửa section
-Hệ thống MUST cho sửa từng phần `name`, `slug`, `description` và `status`. `status` chỉ nhận `PUBLIC` hoặc `PRIVATE`. Sửa MUST NOT đổi `categoryId`. Section `DELETED` MUST NOT sửa được. Kiểm tra trùng chạy trong category hiện tại của section.
+Hệ thống MUST cho sửa từng phần `name`, `slug`, `description` và `status`. `status` chỉ nhận `PUBLIC` hoặc `PRIVATE`. Sửa MUST NOT đổi `categoryId`. Section `DELETED` hoặc có category cha `DELETED` MUST NOT sửa được. Kiểm tra trùng chạy trong category hiện tại của section.
 
 #### Scenario: Công khai section
 - **WHEN** user sửa `status` thành `PUBLIC`
@@ -101,15 +101,23 @@ Hệ thống MUST cho sửa từng phần `name`, `slug`, `description` và `sta
 - **WHEN** user đổi tên thành tên của section khác cùng category
 - **THEN** API trả 409 và section không đổi
 
+#### Scenario: Sửa section có category cha đã xóa
+- **WHEN** user sửa một section `PUBLIC` có category cha `DELETED`
+- **THEN** API trả 409 và section không đổi
+
 ### Requirement: Xem chi tiết section
-Hệ thống MUST trả chi tiết một section chưa xóa của tenant, gồm `category` với `id`, `name`, `status`, cùng `createdBy`, `updatedBy`, `deletedBy`.
+Hệ thống MUST trả chi tiết một section chưa xóa, có category cha chưa xóa, của tenant, gồm `category` với `id`, `name`, `status`, cùng `createdBy`, `updatedBy`, `deletedBy`.
 
 #### Scenario: Xem section đang dùng
-- **WHEN** user có `section.read` xem một section `PUBLIC` hoặc `PRIVATE`
+- **WHEN** user có `section.read` xem một section `PUBLIC` hoặc `PRIVATE` có category cha chưa xóa
 - **THEN** API trả 200 với chi tiết section và category cha
 
 #### Scenario: Xem section trong thùng rác bằng ID
 - **WHEN** user xem chi tiết một section `DELETED`
+- **THEN** API trả 404
+
+#### Scenario: Xem section có category cha đã xóa
+- **WHEN** user xem chi tiết một section `PUBLIC` có category cha `DELETED`
 - **THEN** API trả 404
 
 #### Scenario: Xem section của tenant khác
@@ -117,7 +125,7 @@ Hệ thống MUST trả chi tiết một section chưa xóa của tenant, gồm 
 - **THEN** API trả 404
 
 ### Requirement: Danh sách section có phân trang
-Danh sách MUST phân trang bằng `page` (mặc định 1) và `items_per_page` (mặc định 10, từ 1 đến 100), trả `items` và `pagination` gồm `page`, `limit`, `total`, `totalPages`, `hasPrevious`, `hasNext`. Danh sách MUST chỉ gồm `PUBLIC` và `PRIVATE`, xếp theo lần cập nhật mới nhất. Mỗi item MUST có `category` gồm `id`, `name`, `status`.
+Danh sách MUST phân trang bằng `page` (mặc định 1) và `items_per_page` (mặc định 10, từ 1 đến 100), trả `items` và `pagination` gồm `page`, `limit`, `total`, `totalPages`, `hasPrevious`, `hasNext`. Danh sách MUST chỉ gồm section `PUBLIC` và `PRIVATE` có category cha chưa xóa, xếp theo lần cập nhật mới nhất. Mỗi item MUST có `category` gồm `id`, `name`, `status`.
 
 #### Scenario: Lọc theo status
 - **WHEN** user gọi với `status=PUBLIC`
@@ -131,6 +139,10 @@ Danh sách MUST phân trang bằng `page` (mặc định 1) và `items_per_page`
 - **WHEN** user gọi với `categoryId` của một category
 - **THEN** chỉ section của category đó được trả về
 
+#### Scenario: Category cha đã xóa
+- **WHEN** category của một section `PUBLIC` bị xóa mềm
+- **THEN** section không có trong `items` và không được tính vào `total`, kể cả khi lọc `categoryId` của category đó
+
 #### Scenario: Phân trang sai
 - **WHEN** `items_per_page=101`
 - **THEN** API trả 400
@@ -143,22 +155,30 @@ Tham số `search` MUST tìm chuỗi con trong `name`, không phân biệt hoa t
 - **THEN** section "Bắt đầu nhanh" có trong kết quả
 
 ### Requirement: Thùng rác section
-Hệ thống MUST cung cấp danh sách riêng các section `DELETED`, có phân trang, `search`, lọc `categoryId` như danh sách thường, xếp theo thời điểm xóa mới nhất. Mỗi item MUST có `category` kèm `status` để biết category cha còn ở thùng rác hay không.
+Hệ thống MUST cung cấp danh sách riêng các section `DELETED`, có phân trang, `search`, lọc `categoryId` như danh sách thường, xếp theo thời điểm xóa mới nhất. Mỗi item MUST có `category` kèm `status` để biết category cha còn ở thùng rác hay không. Section chưa bị xóa riêng MUST NOT có trong thùng rác dù category cha là `DELETED`.
 
 #### Scenario: Xem thùng rác
 - **WHEN** user có `section.trash.read` gọi thùng rác
 - **THEN** chỉ section `DELETED` của tenant được trả về
 
 #### Scenario: Category cha đang ở thùng rác
-- **WHEN** section bị xóa do cascade từ category
+- **WHEN** section đã bị xóa riêng và category cha cũng bị xóa mềm
 - **THEN** item có `category.status` là `DELETED`
 
+#### Scenario: Section chỉ bị ẩn theo category
+- **WHEN** category của một section `PUBLIC` bị xóa mềm
+- **THEN** section không có trong thùng rác section
+
 ### Requirement: Xóa mềm theo lô
-Hệ thống MUST chuyển các section được chọn (1–100 ID không lặp) sang `DELETED` và trả số bản ghi đã đổi. ID không tồn tại, thuộc tenant khác hoặc đã xóa MUST được bỏ qua.
+Hệ thống MUST chuyển các section được chọn (1–100 ID không lặp) sang `DELETED` và trả số bản ghi đã đổi. ID không tồn tại, thuộc tenant khác, đã xóa hoặc có category cha `DELETED` MUST được bỏ qua.
 
 #### Scenario: Lô có ID không hợp lệ
 - **WHEN** lô gồm hai section đang dùng và một section đã `DELETED`
 - **THEN** API trả `count` là 2
+
+#### Scenario: Lô có section của category đã xóa
+- **WHEN** lô có một section `PUBLIC` có category cha `DELETED`
+- **THEN** section đó không đổi và không được tính vào `count`
 
 #### Scenario: Quá 100 ID
 - **WHEN** lô có 101 ID
@@ -188,7 +208,7 @@ Hệ thống MUST khôi phục các section `DELETED` được chọn (1–100) 
 - **THEN** cả hai được khôi phục
 
 ### Requirement: Chuyển section sang category khác
-Hệ thống MUST chuyển một section chưa xóa sang category đích khi category đích tồn tại, thuộc tenant và khác `DELETED`, và không có section chưa xóa trùng tên hoặc slug trong category đích. Chuyển MUST giữ nguyên `status`, cập nhật `updatedBy` và `updatedAt`.
+Hệ thống MUST chuyển một section chưa xóa, có category cha hiện tại chưa xóa, sang category đích khi category đích tồn tại, thuộc tenant và khác `DELETED`, và không có section chưa xóa trùng tên hoặc slug trong category đích. Chuyển MUST giữ nguyên `status`, cập nhật `updatedBy` và `updatedAt`.
 
 #### Scenario: Chuyển thành công
 - **WHEN** user chuyển section sang category không có section trùng
@@ -209,6 +229,10 @@ Hệ thống MUST chuyển một section chưa xóa sang category đích khi cat
 #### Scenario: Chuyển section đã xóa
 - **WHEN** user chuyển một section `DELETED`
 - **THEN** API trả 409
+
+#### Scenario: Category hiện tại đã xóa
+- **WHEN** user chuyển một section `PUBLIC` có category cha hiện tại `DELETED`
+- **THEN** API trả 409 và section vẫn ở category cũ
 
 ### Requirement: Xóa vĩnh viễn theo lô
 Hệ thống MUST xóa hẳn các section `DELETED` được chọn (1–100 ID không lặp), bỏ qua ID không tồn tại, thuộc tenant khác hoặc không ở `DELETED`, và trả số bản ghi đã xóa.

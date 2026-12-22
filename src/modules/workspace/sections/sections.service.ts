@@ -117,7 +117,7 @@ export class SectionsService {
 
   async findOne({ tenantId }: SectionScope, id: string) {
     const row = await this.repository.findById(tenantId, id);
-    if (!row || row.status === 'DELETED')
+    if (!row || row.status === 'DELETED' || row.category.status === 'DELETED')
       throw sectionError(SectionErrorCode.NOT_FOUND, 'Section not found.', 404);
     return this.detail(row);
   }

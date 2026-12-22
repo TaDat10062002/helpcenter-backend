@@ -11,6 +11,7 @@ Category là tầng đầu của cấu trúc `category → section → article`,
 - Tạo, xem chi tiết, sửa category. Category mới luôn là `PRIVATE`.
 - Danh sách có phân trang, search theo tên, lọc theo status; thùng rác là danh sách riêng.
 - Xóa mềm, khôi phục (về `PRIVATE`) và xóa vĩnh viễn theo lô, tối đa 100 ID mỗi lần.
+- Xóa mềm và khôi phục category không thay đổi section con; xóa vĩnh viễn category xóa mọi section con (bổ sung 2026-12-22, sau khi có bảng `sections`).
 - API cho admin cập nhật thứ tự hiển thị, dùng cho trang public sau này. Chưa có API trả danh sách theo thứ tự đó.
 - **BREAKING** (chỉ với route stub): bỏ `DELETE /categories/:id`, `POST /categories/:id/restore`, `DELETE /categories/:id/purge` và `DELETE /categories/trash`; thay bằng các route theo lô.
 

@@ -59,15 +59,17 @@ describe('CategoriesRepository cascade', () => {
     expect(tx.sections.deleteMany).not.toHaveBeenCalled();
   });
 
-  it('soft deletes live sections only, in the same transaction', async () => {
+  it('soft deletes the category without touching its sections', async () => {
     tx.categories.updateMany.mockResolvedValue({ count: 1 });
     const now = new Date();
-    await repository.softDelete(tenantId, [id], 'user-1', now);
+    await expect(
+      repository.softDelete(tenantId, [id], 'user-1', now),
+    ).resolves.toEqual({ count: 1 });
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-    expect(tx.sections.updateMany).toHaveBeenCalledWith({
+    expect(tx.categories.updateMany).toHaveBeenCalledWith({
       where: {
         tenant_id: tenantId,
-        category_id: { in: [id] },
+        id: { in: [id] },
         status: { not: 'DELETED' },
       },
       data: {
@@ -77,5 +79,6 @@ describe('CategoriesRepository cascade', () => {
         deleted_by: 'user-1',
       },
     });
+    expect(tx.sections.updateMany).not.toHaveBeenCalled();
   });
 });

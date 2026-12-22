@@ -8,11 +8,11 @@ Xem `proposal.md`. Bảng `sections` đã có trong `schema.prisma` và migratio
 
 **Goals:**
 - Section đi đúng pattern category để người đọc code chuyển qua lại không phải học lại.
-- Bất biến: category `DELETED` thì mọi section của nó là `DELETED`.
+- Section của category `DELETED` không hiện ra và không sửa được qua API; dữ liệu của section giữ nguyên.
 
 **Non-Goals:**
 - Sắp xếp section, API public, article.
-- Khôi phục section khi khôi phục category.
+- Khôi phục section đã bị xóa riêng khi khôi phục category.
 
 ## Decisions
 
@@ -67,12 +67,29 @@ Trong `write()`: đọc section (không có → 404; `DELETED` → 409 `SECTION_
 
 Trong `write()`: lấy các section `DELETED` trong lô; nếu có section mà category cha `DELETED` → 409 `SECTION_CATEGORY_DELETED`; kiểm tra trùng bằng một truy vấn gộp các dòng sống của những category liên quan cùng các dòng sắp khôi phục, `GROUP BY category_id, lower(name)` và `GROUP BY category_id, slug` (giống `findRestoreConflicts` của category nhưng nhóm thêm theo `category_id`); sau đó `UPDATE` về `PRIVATE`, `deleted_by = NULL`, `updated_by`, `updated_at`. Thứ tự kiểm tra: category cha trước, trùng tên, trùng slug.
 
-### Cascade từ category
+### Category bị xóa (sửa 2026-12-22)
 
-Sửa `CategoriesRepository`, giữ nguyên route và response:
-- `softDelete`: chuyển vào `write()`. Chọn các ID category đang sống trong lô, `updateMany` categories như cũ, rồi `updateMany` sections có `category_id` thuộc các ID đó và `status <> 'DELETED'` sang `DELETED` với `updated_by = deleted_by = actor`, cùng `now`. Section đã `DELETED` không bị chạm nên giữ `deleted_by` và `updated_at` cũ. Trả `count` của category.
-- `purge`: chuyển vào `write()`. Chọn các ID category `DELETED` trong lô, `deleteMany` sections của chúng, rồi `deleteMany` categories. Cùng transaction nên lỗi giữa chừng không xóa gì. Phương án chặn bằng 409 khi còn section bị loại vì người dùng đã chọn cascade.
-- `restore` không đổi: không động tới section. Bất biến vẫn đúng vì khôi phục category chỉ làm category sống, section còn `DELETED`.
+Bản đầu xóa mềm category kéo theo xóa mềm section. Cách đó làm mất `status` cũ và buộc người dùng khôi phục từng section, nên đã bỏ. Section đang dùng là section có `status <> 'DELETED'` và category cha có `status <> 'DELETED'`; trạng thái ẩn được suy ra, không lưu thành cột riêng.
+
+Trong `CategoriesRepository`, giữ nguyên route và response:
+- `softDelete`: chạy trong `write()`, chỉ cập nhật category.
+- `restore`: không động tới section. Section chưa bị xóa riêng hiện lại với `status` cũ, section đã xóa riêng vẫn ở thùng rác.
+- `purge`: chạy trong `write()`. Chọn các ID category `DELETED` trong lô, `deleteMany` mọi section của chúng, rồi `deleteMany` categories. Cùng transaction nên lỗi giữa chừng không xóa gì. Phương án chặn bằng 409 khi còn section bị loại vì người dùng đã chọn cascade.
+
+Trong module `sections`:
+
+| Thao tác | Khi category cha `DELETED` |
+|---|---|
+| Danh sách | Không trả về; thêm `category: { status: { not: 'DELETED' } }` vào `where`, dùng chung cho `items` và `total` |
+| Chi tiết | 404 `SECTION_NOT_FOUND` |
+| Sửa, chuyển đi | 409 `SECTION_CATEGORY_DELETED` |
+| Xóa mềm theo lô | Bỏ qua, không tính vào `count` |
+| Thùng rác, xóa vĩnh viễn section | Không đổi, chỉ xét `status` của section |
+| Tạo, chuyển đến, khôi phục | Không đổi, đã trả 409 |
+
+Sửa và chuyển kiểm tra theo thứ tự: section tồn tại, `status` của section, category cha hiện tại, rồi các kiểm tra sẵn có. Đọc `category.status` cùng truy vấn lấy section trong `write()`, không thêm truy vấn.
+
+Chặn chuyển đi thay vì cho phép: section đang ẩn nên người dùng không thấy để chọn; muốn lấy lại thì khôi phục category trước.
 
 ### Mã lỗi
 
@@ -84,12 +101,13 @@ Cùng hàm `page()` như category: kiểm tra `page`, `items_per_page` (1–100)
 
 ## Risks / Trade-offs
 
-- [Cascade xóa vĩnh viễn làm mất section mà người dùng không chọn trực tiếp] → ghi rõ trong mô tả Swagger của `bulk-purge` category và trong delta spec; client nên cảnh báo trước khi gọi.
+- [Cascade xóa vĩnh viễn làm mất section mà người dùng không chọn trực tiếp, kể cả section chưa từng vào thùng rác] → ghi rõ trong mô tả Swagger của `bulk-purge` category và trong delta spec; client nên cảnh báo trước khi gọi.
 - [Sửa `softDelete` và `purge` của category làm hai thao tác này chậm hơn và xếp hàng theo tenant] → lô tối đa 100; chấp nhận.
 - [Section có thể `PUBLIC` dưới category `PRIVATE`] → ngoài phạm vi; xử lý khi làm trang public.
 - [Khi thêm article, FK article → section `RESTRICT` sẽ làm cascade purge lỗi] → change article phải mở rộng cascade; ghi trong tasks của change đó.
-- [Dữ liệu cũ: category `DELETED` đã có section sống] → bảng `sections` mới tạo trong cùng đợt, chưa có dữ liệu; không cần backfill.
+- [Section đã bị xóa theo category trước 2026-12-22] → vẫn ở thùng rác và khôi phục riêng; `status` cũ không còn được lưu nên không chuyển đổi.
+- [Truy vấn section mới quên xét category cha] → test tích hợp cho từng thao tác; article và API public phải áp dụng cùng điều kiện.
 
 ## Migration Plan
 
-Không có migration mới; deploy code. Rollback bằng deploy lại code cũ (stub); dữ liệu section đã tạo vẫn nằm trong bảng.
+Không có migration mới; deploy code. Rollback bằng deploy lại code cũ (stub); dữ liệu section đã tạo vẫn nằm trong bảng. Nếu chỉ rollback về bản còn cascade xóa mềm, cần chuyển section chưa xóa của category `DELETED` sang `DELETED` trước, nếu không chúng sẽ hiện lại trong danh sách.

@@ -133,7 +133,7 @@ Tham số `search` MUST tìm chuỗi con trong `name`, không phân biệt hoa t
 - **THEN** category "Hướng dẫn sử dụng" có trong kết quả
 
 ### Requirement: Xóa mềm theo lô
-Hệ thống MUST chuyển các category được chọn (1–100 ID không lặp) sang `DELETED` và trả số bản ghi đã đổi. ID không tồn tại, thuộc tenant khác hoặc đã xóa MUST được bỏ qua. Trong cùng thao tác, mọi section chưa xóa của các category đó MUST chuyển sang `DELETED` với `deletedBy` và `updatedBy` là người thao tác; section đã `DELETED` từ trước MUST giữ nguyên. `count` chỉ tính category.
+Hệ thống MUST chuyển các category được chọn (1–100 ID không lặp) sang `DELETED` và trả số bản ghi đã đổi. ID không tồn tại, thuộc tenant khác hoặc đã xóa MUST được bỏ qua. Thao tác này MUST NOT thay đổi section của các category đó. `count` chỉ tính category.
 
 #### Scenario: Lô có ID không hợp lệ cho thao tác
 - **WHEN** lô gồm hai category đang dùng và một category đã `DELETED`
@@ -145,11 +145,15 @@ Hệ thống MUST chuyển các category được chọn (1–100 ID không lặ
 
 #### Scenario: Category có section
 - **WHEN** user C xóa mềm category có hai section `PUBLIC`, `PRIVATE` và một section đã `DELETED` từ trước
-- **THEN** hai section đang dùng thành `DELETED` với `deletedBy` là C, section cũ giữ nguyên `deletedBy` và `updatedAt`
+- **THEN** cả ba section giữ nguyên `status`, `deletedBy`, `updatedBy` và `updatedAt`
 
 #### Scenario: Khôi phục category không khôi phục section
 - **WHEN** category đó được khôi phục
-- **THEN** các section của nó vẫn ở thùng rác cho đến khi được khôi phục riêng
+- **THEN** section đã `DELETED` từ trước vẫn ở thùng rác cho đến khi được khôi phục riêng
+
+#### Scenario: Section chưa xóa hiện lại cùng category
+- **WHEN** category đó được khôi phục
+- **THEN** section `PUBLIC` và `PRIVATE` có lại trong danh sách section với `status` cũ
 
 ### Requirement: Thùng rác
 Hệ thống MUST cung cấp danh sách riêng các category `DELETED`, có phân trang và search như danh sách thường, xếp theo thời điểm xóa mới nhất.
@@ -174,7 +178,7 @@ Hệ thống MUST khôi phục các category `DELETED` được chọn (1–100)
 - **THEN** API trả 409 và cả hai vẫn trong thùng rác
 
 ### Requirement: Xóa vĩnh viễn theo lô
-Hệ thống MUST xóa hẳn các category `DELETED` được chọn (1–100), bỏ qua ID khác, và trả số bản ghi đã xóa. Mọi section của các category đó MUST bị xóa vĩnh viễn trong cùng thao tác; nếu một bước lỗi thì không có gì bị xóa. `count` chỉ tính category.
+Hệ thống MUST xóa hẳn các category `DELETED` được chọn (1–100), bỏ qua ID khác, và trả số bản ghi đã xóa. Mọi section của các category đó, bất kể `status`, MUST bị xóa vĩnh viễn trong cùng thao tác; nếu một bước lỗi thì không có gì bị xóa. `count` chỉ tính category.
 
 #### Scenario: Lô có category đang dùng
 - **WHEN** lô gồm một category `DELETED` và một category `PUBLIC`
@@ -183,6 +187,10 @@ Hệ thống MUST xóa hẳn các category `DELETED` được chọn (1–100), 
 #### Scenario: Category còn section trong thùng rác
 - **WHEN** user xóa vĩnh viễn category `DELETED` có ba section `DELETED`
 - **THEN** category và cả ba section biến mất hẳn và `count` là 1
+
+#### Scenario: Category còn section chưa xóa
+- **WHEN** user xóa vĩnh viễn category `DELETED` có một section `PUBLIC` và một section `PRIVATE`
+- **THEN** category và cả hai section biến mất hẳn và `count` là 1
 
 ### Requirement: Sắp xếp thứ tự hiển thị
 Hệ thống MUST nhận `orderedIds` (1–100 ID không lặp) và gán lại các vị trí mà những category đó đang giữ theo đúng thứ tự gửi lên. Category tạo mới hoặc khôi phục MUST nằm cuối thứ tự hiển thị. Sắp xếp là một lần cập nhật: các category được gửi lên MUST đứng đầu danh sách quản trị.

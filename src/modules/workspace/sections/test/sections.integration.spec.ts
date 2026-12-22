@@ -455,4 +455,62 @@ suite('Sections against PostgreSQL', () => {
       'SECTION_CATEGORY_DELETED',
     );
   }, 120_000);
+
+  it('hides live sections while their category is deleted', async () => {
+    as(alice);
+    const parent = await category('Cha');
+    const free = await category('Trống');
+    const live = await made(parent, 'Đang dùng', 'dang-dung');
+    await http()
+      .patch(`${base}/${live.id}`)
+      .send({ status: 'PUBLIC' })
+      .expect(200);
+    const trashed = await made(parent, 'Xóa riêng', 'xoa-rieng');
+    await bulk('delete', 'bulk', [trashed.id]).expect(200);
+    const totalBefore = (await list()).pagination.total;
+    const setParent = (status: 'DELETED' | 'PRIVATE') =>
+      tx.categories.update({ where: { id: parent }, data: { status } });
+    const before = await tx.sections.findUniqueOrThrow({
+      where: { id: live.id },
+    });
+
+    await setParent('DELETED');
+    const hidden = await list(`?categoryId=${parent}`);
+    expect(hidden.items).toEqual([]);
+    expect(hidden.pagination.total).toBe(0);
+    expect((await list()).pagination.total).toBe(totalBefore - 1);
+    expect(await names(`?status=PUBLIC&categoryId=${parent}`)).toEqual([]);
+    // Only the section deleted on its own is in the trash.
+    const trash = (await list(`/trash?categoryId=${parent}`)).items;
+    expect(trash).toHaveLength(1);
+    expect(trash[0]).toMatchObject({
+      id: trashed.id,
+      category: { status: 'DELETED' },
+    });
+
+    await http().get(`${base}/${live.id}`).expect(404);
+    expect(
+      codeOf(
+        await http()
+          .patch(`${base}/${live.id}`)
+          .send({ name: 'Khác' })
+          .expect(409),
+      ),
+    ).toBe('SECTION_CATEGORY_DELETED');
+    expect(codeOf(await move(live.id, free).expect(409))).toBe(
+      'SECTION_CATEGORY_DELETED',
+    );
+    expect(
+      (await bulk('delete', 'bulk', [live.id]).expect(200)).body.data,
+    ).toEqual({ count: 0 });
+    expect(
+      await tx.sections.findUniqueOrThrow({ where: { id: live.id } }),
+    ).toEqual(before);
+
+    // The section is back, as it was, once the category is.
+    await setParent('PRIVATE');
+    expect(await names(`?categoryId=${parent}`)).toEqual(['Đang dùng']);
+    const shown = await http().get(`${base}/${live.id}`).expect(200);
+    expect(shown.body.data.status).toBe('PUBLIC');
+  }, 120_000);
 });

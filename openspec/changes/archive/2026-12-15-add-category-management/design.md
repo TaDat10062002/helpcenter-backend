@@ -62,6 +62,10 @@ Ba route theo lô dùng `BulkDeleteDto` (`selectedIds`) và trả `{ count }`. I
 
 Bỏ `DELETE /trash`: nó xóa không giới hạn số lượng, trái với giới hạn 100.
 
+### Section con (bổ sung 2026-12-22)
+
+Xóa mềm chỉ đổi category, vẫn trong transaction khóa tenant để không chen giữa các thao tác ghi section. Khôi phục category cũng không đụng tới section. Section của category `DELETED` bị ẩn bằng cách xét `status` của category cha khi đọc, xem `add-section-management`. Xóa vĩnh viễn xóa mọi section con, bất kể `status`, trong cùng transaction.
+
 ### Sắp xếp danh sách và `position`
 
 Danh sách quản trị xếp theo `updated_at DESC, position ASC, id`, nên bản ghi vừa tạo, sửa, khôi phục hoặc sắp xếp nằm đầu. `position` là thứ tự riêng cho trang public. Change này chỉ cập nhật `position` qua `reorder`, không có API trả danh sách theo `position`; việc đó làm cùng trang public.

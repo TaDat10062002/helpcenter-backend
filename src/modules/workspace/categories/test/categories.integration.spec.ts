@@ -284,7 +284,7 @@ suite('Categories against PostgreSQL', () => {
     expect((await list('/trash')).items).toEqual([]);
     expect((await list()).pagination.total).toBe(3);
   }, 120_000);
-  it('moves the sections of a category along with it', async () => {
+  it('leaves sections alone on delete and restore, and purges them all', async () => {
     as(alice);
     const target = await create('Có section', 'co-section');
     const bystander = await create('Không liên quan', 'khong-lien-quan');
@@ -310,31 +310,20 @@ suite('Categories against PostgreSQL', () => {
     const state = (id: string) =>
       tx.sections.findUniqueOrThrow({ where: { id } });
 
-    // Soft delete cascades to live sections only.
+    // Neither deleting nor restoring the category writes to its sections.
+    const before = [live, hidden, old, other];
+    const expectUnchanged = async () => {
+      for (const row of before) expect(await state(row.id)).toEqual(row);
+    };
     as(bob);
     await tick();
     const removed = await bulk('delete', 'bulk', [target.id]).expect(200);
     expect(removed.body.data).toEqual({ count: 1 });
-    for (const id of [live.id, hidden.id])
-      expect(await state(id)).toMatchObject({
-        status: 'DELETED',
-        deleted_by: bob,
-        updated_by: bob,
-      });
-    expect(await state(old.id)).toMatchObject({
-      status: 'DELETED',
-      deleted_by: alice,
-      updated_by: alice,
-      updated_at: old.updated_at,
-    });
-    expect(await state(other.id)).toMatchObject({ status: 'PUBLIC' });
-
-    // Restoring the category leaves its sections in the trash.
+    await expectUnchanged();
     await bulk('post', 'bulk-restore', [target.id]).expect(200);
-    for (const id of [live.id, hidden.id, old.id])
-      expect((await state(id)).status).toBe('DELETED');
+    await expectUnchanged();
 
-    // Purge removes the category together with all its sections.
+    // Purge removes the category together with all its sections, whatever their status.
     await bulk('delete', 'bulk', [target.id]).expect(200);
     const purged = await bulk('delete', 'bulk-purge', [target.id]).expect(200);
     expect(purged.body.data).toEqual({ count: 1 });

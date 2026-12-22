@@ -222,7 +222,7 @@ export class CategoriesController {
   @ApiOperation({
     summary: 'Move categories to the trash (category.delete)',
     description:
-      'IDs that are missing or already deleted are skipped. The sections of these categories are moved to the trash too.',
+      'IDs that are missing or already deleted are skipped. The sections of these categories keep their status but stay hidden until the category is restored.',
   })
   @ApiOkResponse({
     description: 'Number of categories deleted.',
@@ -265,7 +265,7 @@ export class CategoriesController {
   @ApiOperation({
     summary: 'Permanently delete categories in the trash (category.purge)',
     description:
-      'IDs that are not in the trash are skipped. WARNING: every section of these categories is permanently deleted with them and cannot be recovered.',
+      'IDs that are not in the trash are skipped. WARNING: every section of these categories, including PUBLIC and PRIVATE ones that were never moved to the trash, is permanently deleted with them and cannot be recovered.',
   })
   @ApiOkResponse({
     description: 'Number of categories removed.',

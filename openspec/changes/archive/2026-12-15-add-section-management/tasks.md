@@ -27,3 +27,11 @@
 ## 5. Hoàn tất
 
 - [x] 5.1 Chạy lint, build, toàn bộ test; `openspec validate add-section-management --strict`.
+
+## 6. Bỏ cascade xóa mềm từ category (bổ sung 2026-12-22, thay phần xóa mềm của 3.1, 3.3 và 4.3)
+
+- [x] 6.1 `CategoriesRepository.softDelete` không còn cập nhật `sections`.
+- [x] 6.2 Danh sách và chi tiết section loại section có category cha `DELETED`; thùng rác giữ nguyên.
+- [x] 6.3 Sửa và chuyển section trả 409 `SECTION_CATEGORY_DELETED` khi category cha `DELETED`; xóa mềm theo lô bỏ qua.
+- [x] 6.4 Cập nhật Swagger và `docs/ERROR_CODES.md`.
+- [x] 6.5 Test tích hợp cho các thao tác trên và cho việc section hiện lại sau khi khôi phục category; chạy lint, build, toàn bộ test.

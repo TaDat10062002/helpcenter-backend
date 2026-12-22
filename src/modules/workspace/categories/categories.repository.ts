@@ -126,44 +126,23 @@ export class CategoriesRepository {
     });
   }
 
-  // Also moves the live sections of these categories to the trash, so a deleted category never holds a live section.
+  // Sections are left as they are; a section counts as live only while its category is live.
   softDelete(tenantId: string, ids: string[], actorId: string, now: Date) {
-    return this.write(tenantId, async (tx) => {
-      const live = await tx.categories.findMany({
+    return this.write(tenantId, (tx) =>
+      tx.categories.updateMany({
         where: {
           tenant_id: tenantId,
           id: { in: ids },
           status: { not: 'DELETED' },
         },
-        select: { id: true },
-      });
-      const liveIds = live.map((row) => row.id);
-      if (!liveIds.length) return { count: 0 };
-      const result = await tx.categories.updateMany({
-        where: { tenant_id: tenantId, id: { in: liveIds } },
         data: {
           status: 'DELETED',
           updated_at: now,
           updated_by: actorId,
           deleted_by: actorId,
         },
-      });
-      // Sections that are already deleted keep their own deleted_by and updated_at.
-      await tx.sections.updateMany({
-        where: {
-          tenant_id: tenantId,
-          category_id: { in: liveIds },
-          status: { not: 'DELETED' },
-        },
-        data: {
-          status: 'DELETED',
-          updated_at: now,
-          updated_by: actorId,
-          deleted_by: actorId,
-        },
-      });
-      return result;
-    });
+      }),
+    );
   }
 
   // Restores as PRIVATE at the end of the display order; one duplicate restores nothing.
@@ -203,7 +182,7 @@ export class CategoriesRepository {
     });
   }
 
-  // Also removes every section of these categories; they are all deleted already.
+  // Also removes every section of these categories, whatever its status.
   purge(tenantId: string, ids: string[]) {
     return this.write(tenantId, async (tx) => {
       const deleted = await tx.categories.findMany({

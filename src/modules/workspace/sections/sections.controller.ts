@@ -105,7 +105,8 @@ export class SectionsController {
   @RequirePermissions('section.read')
   @ApiOperation({
     summary: 'List PUBLIC and PRIVATE sections (section.read)',
-    description: 'Most recently changed first.',
+    description:
+      'Most recently changed first. Sections of a deleted category are left out.',
   })
   @ApiOkResponse({
     description: 'Items and pagination metadata.',
@@ -128,7 +129,7 @@ export class SectionsController {
   @ApiOperation({
     summary: 'List deleted sections (section.trash.read)',
     description:
-      'Most recently deleted first. `category.status` is DELETED when the section cannot be restored before its category is.',
+      'Most recently deleted first. Sections hidden only because their category is deleted are not here. `category.status` is DELETED when the section cannot be restored before its category is.',
   })
   @ApiOkResponse({
     description: 'Items and pagination metadata.',
@@ -151,7 +152,8 @@ export class SectionsController {
   @RequirePermissions('section.delete')
   @ApiOperation({
     summary: 'Move sections to the trash (section.delete)',
-    description: 'IDs that are missing or already deleted are skipped.',
+    description:
+      'IDs that are missing, already deleted or in a deleted category are skipped.',
   })
   @ApiOkResponse({
     description: 'Number of sections deleted.',
@@ -217,7 +219,9 @@ export class SectionsController {
     description: 'Section details.',
     content: response('Section retrieved successfully', sectionExample),
   })
-  @ApiNotFoundResponse({ description: 'Section not found or deleted.' })
+  @ApiNotFoundResponse({
+    description: 'Section not found, deleted or in a deleted category.',
+  })
   @ResponseMessage('Section retrieved successfully')
   findOne(
     @CurrentIdentity() identity: Identity,
@@ -246,7 +250,7 @@ export class SectionsController {
   @ApiNotFoundResponse({ description: 'Section not found.' })
   @ApiConflictResponse({
     description:
-      'Section is deleted, or name or slug is already used in the category.',
+      'Section or its category is deleted, or name or slug is already used in the category.',
   })
   @ResponseMessage('Section updated successfully')
   update(
@@ -279,7 +283,7 @@ export class SectionsController {
   @ApiNotFoundResponse({ description: 'Section or category not found.' })
   @ApiConflictResponse({
     description:
-      'Section or destination category is deleted, or name or slug is already used there.',
+      'Section, its category or the destination category is deleted, or name or slug is already used there.',
   })
   @ResponseMessage('Section moved successfully')
   move(

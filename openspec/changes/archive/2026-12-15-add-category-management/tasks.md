@@ -24,3 +24,9 @@
 - [x] 5.1 Cập nhật `workspace.spec.ts` để bỏ categories khỏi nhóm stub, giữ kiểm tra 401/403 cho các route category mới; xác nhận test pass.
 - [x] 5.2 Thêm Swagger (tag `Workspace - Categories`) và `categories/docs/ERROR_CODES.md`; xác nhận route hiện đúng trên trang Swagger admin.
 - [x] 5.3 Chạy `npm test`, `npm run lint`, `npm run build`; tất cả phải pass.
+
+## 6. Bỏ cascade xóa mềm sang section (bổ sung 2026-12-22)
+
+- [x] 6.1 `CategoriesRepository.softDelete` không còn cập nhật `sections`, vẫn chạy trong `write()`.
+- [x] 6.2 Mô tả Swagger của `bulk` và `bulk-purge` ghi rõ section bị ẩn và phạm vi xóa vĩnh viễn.
+- [x] 6.3 Test: xóa mềm và khôi phục giữ nguyên section; `bulk-purge` xóa section ở mọi `status`.
