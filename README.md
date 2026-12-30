@@ -39,6 +39,39 @@ Endpoint theo mã quyền luôn từ chối tài khoản không thuộc tenant (
 | `GET /:id/revisions`, `GET /:id/revisions/:version` | `article.revision.read.own` \| `article.revision.read.all` |
 | `DELETE /:id/revisions/bulk-purge` | `article.purge.own` \| `article.purge.all` |
 
+### Danh mục FAQ `workspace/faq-categories`
+
+Danh mục FAQ tách riêng khỏi category của bài viết. Xóa mềm danh mục không đổi FAQ bên trong. **Xóa vĩnh viễn danh mục xóa luôn mọi FAQ của nó, bất kể chủ sở hữu, chỉ với quyền `faq_category.purge`.** Mã lỗi: [faq-categories/docs/ERROR_CODES.md](src/modules/workspace/faq-categories/docs/ERROR_CODES.md).
+
+| Method + path | Mã quyền |
+| --- | --- |
+| `POST /` | `faq_category.create` |
+| `GET /`, `GET /:id` | `faq_category.read` |
+| `GET /trash` | `faq_category.trash.read` |
+| `PATCH /reorder` | `faq_category.reorder` |
+| `PATCH /:id` | `faq_category.update` |
+| `POST /:id/publish`, `POST /:id/unpublish` | `faq_category.publish` |
+| `DELETE /bulk` | `faq_category.delete` |
+| `POST /bulk-restore` | `faq_category.restore` |
+| `DELETE /bulk-purge` | `faq_category.purge` |
+
+### FAQ `workspace/faqs`
+
+Với quyền `.own`, FAQ của người khác được coi như không tồn tại. `answer` là Markdown, tối đa 100 KB; chỉ chi tiết, tạo và sửa trả `answer`. FAQ không có bản nháp: sửa FAQ `PUBLIC` có hiệu lực ngay. `GET /hidden` trả FAQ chưa xóa nhưng bị ẩn vì danh mục đã xóa. Mã lỗi: [faqs/docs/ERROR_CODES.md](src/modules/workspace/faqs/docs/ERROR_CODES.md).
+
+| Method + path | Mã quyền (có hai mã: cần một trong hai) |
+| --- | --- |
+| `POST /` | `faq.create` |
+| `GET /`, `GET /:id` | `faq.read.own`, `faq.read.all` |
+| `GET /trash`, `GET /hidden` | `faq.trash.read.own`, `faq.trash.read.all` |
+| `PATCH /:id` | `faq.update.own`, `faq.update.all` |
+| `POST /:id/move` | `faq.move.own`, `faq.move.all` |
+| `DELETE /bulk` | `faq.delete.own`, `faq.delete.all` |
+| `POST /bulk-restore` | `faq.restore.own`, `faq.restore.all` |
+| `DELETE /bulk-purge` | `faq.purge.own`, `faq.purge.all` |
+| `PATCH /:id/owner` | `faq.change_owner` |
+| `POST /:id/publish`, `POST /:id/unpublish` | `faq.publish` |
+
 ### Endpoint stub `workspace/`
 
 Chỉ để kiểm thử phân quyền: trả `{ action, requiredPermissions, stub: true }`, không đọc hay ghi database. Đường dẫn có tiền tố `/api/v1/workspace`.
@@ -185,11 +218,11 @@ Mọi response JSON dùng `{ "success": boolean, "data": ..., "message": string 
 
 ### Danh mục quyền hệ thống cho giao diện tạo gói
 
-`GET /api/v1/system-permissions` chỉ cho tài khoản SUPERADMIN đang hoạt động với session hợp lệ gọi. API trả toàn bộ 67 quyền từ bảng `system_permissions`, theo thứ tự hiển thị, không có bộ lọc hoặc phân trang. Không có API tạo, sửa hoặc xóa danh mục. Thiếu session hoặc tài khoản không hoạt động trả 401; role khác SUPERADMIN trả 403.
+`GET /api/v1/system-permissions` chỉ cho tài khoản SUPERADMIN đang hoạt động với session hợp lệ gọi. API trả toàn bộ 93 quyền từ bảng `system_permissions`, theo thứ tự hiển thị, không có bộ lọc hoặc phân trang. Không có API tạo, sửa hoặc xóa danh mục. Thiếu session hoặc tài khoản không hoạt động trả 401; role khác SUPERADMIN trả 403.
 
-Sau khi xác minh tài khoản ở mỗi request, API đọc danh mục từ Redis. Cache miss sẽ đọc PostgreSQL rồi lưu kết quả dưới key `system-permissions:catalog:v6` trong 24 giờ. Giá trị Redis là JSON có dạng `{ "permissions": [...] }`, được xuống dòng và thụt lề để dễ kiểm tra; response API vẫn trả mảng quyền trong `data`. Khi sửa danh mục bằng migration, đổi phiên bản cache key hoặc chờ TTL hết để nhận dữ liệu mới.
+Sau khi xác minh tài khoản ở mỗi request, API đọc danh mục từ Redis. Cache miss sẽ đọc PostgreSQL rồi lưu kết quả dưới key `system-permissions:catalog:v10` trong 24 giờ. Giá trị Redis là JSON có dạng `{ "permissions": [...] }`, được xuống dòng và thụt lề để dễ kiểm tra; response API vẫn trả mảng quyền trong `data`. Khi sửa danh mục bằng migration, đổi phiên bản cache key hoặc chờ TTL hết để nhận dữ liệu mới.
 
-Mỗi phần tử của `data` có dạng `{ "code": "category.delete", "name": "Xóa mềm category", "description": "Mục quyền xóa mềm category", "groupCode": "category", "displayOrder": 80 }`. UI dùng `code` làm giá trị checkbox và `groupCode` để gom nhóm: `user`, `role`, `category`, `section`, `article`, `review`, `media`, `settings`, `chatbot`. Nhóm nội dung phản ánh cấu trúc dự kiến `category → section → article`.
+Mỗi phần tử của `data` có dạng `{ "code": "category.delete", "name": "Xóa mềm category", "description": "Mục quyền xóa mềm category", "groupCode": "category", "displayOrder": 80 }`. UI dùng `code` làm giá trị checkbox và `groupCode` để gom nhóm: `user`, `role`, `category`, `section`, `article`, `review`, `media`, `settings`, `chatbot`, `faq_category`, `faq`. Nhóm nội dung phản ánh cấu trúc `category → section → article` và `faq_category → faq`.
 
 ### Quản lý tenant
 

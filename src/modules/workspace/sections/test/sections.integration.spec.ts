@@ -146,6 +146,7 @@ suite('Sections against PostgreSQL', () => {
         factory: () => ({
           categories: tx.categories,
           sections: tx.sections,
+          articles: tx.articles,
           $transaction: async (work: unknown) => {
             if (typeof work === 'function') return work(tx);
             // One connection, so the queries run one after another.

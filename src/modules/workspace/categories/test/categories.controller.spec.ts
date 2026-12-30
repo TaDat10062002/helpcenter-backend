@@ -47,6 +47,8 @@ describe('Categories HTTP', () => {
   const repository = {
     findById: vi.fn(),
     list: vi.fn(),
+    countSections: vi.fn(),
+    countArticles: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
     softDelete: vi.fn(),
@@ -90,6 +92,8 @@ describe('Categories HTTP', () => {
     resolveIdentity.mockResolvedValue(testIdentity('EDITOR', 't', codes));
     repository.findById.mockResolvedValue(row);
     repository.list.mockResolvedValue([[row], 1]);
+    repository.countSections.mockResolvedValue(new Map([[id, 4]]));
+    repository.countArticles.mockResolvedValue(9);
     repository.create.mockResolvedValue(row);
     repository.update.mockResolvedValue(row);
     repository.softDelete.mockResolvedValue({ count: 2 });
@@ -150,6 +154,34 @@ describe('Categories HTTP', () => {
     repository.findById.mockResolvedValue(null);
     await http().get(`${base}/${id}`).expect(404);
     expect(repository.findById).toHaveBeenLastCalledWith('t', id);
+  });
+
+  it('adds the number of sections to the list, not to the trash', async () => {
+    repository.list.mockResolvedValue([[row, { ...row, id: other }], 2]);
+    const items = async (path: string) =>
+      (await http().get(path).expect(200)).body.items;
+    expect(await items(base)).toMatchObject([
+      { id, sectionCount: 4 },
+      { id: other, sectionCount: 0 },
+    ]);
+    expect(repository.countSections).toHaveBeenCalledExactlyOnceWith('t', [
+      id,
+      other,
+    ]);
+    expect((await items(`${base}/trash`))[0]).not.toHaveProperty(
+      'sectionCount',
+    );
+  });
+
+  it('adds the number of sections and articles to the detail', async () => {
+    const { body } = await http().get(`${base}/${id}`).expect(200);
+    expect(body).toMatchObject({ id, sectionCount: 4, articleCount: 9 });
+    expect(repository.countSections).toHaveBeenCalledWith('t', [id]);
+    expect(repository.countArticles).toHaveBeenCalledWith('t', id);
+
+    repository.countSections.mockResolvedValue(new Map());
+    const empty = await http().get(`${base}/${id}`).expect(200);
+    expect(empty.body.sectionCount).toBe(0);
   });
 
   it('passes the tenant and actor to the repository', async () => {

@@ -146,8 +146,47 @@ const articleEndpoints: [Method, string, string[]][] = [
     either('article.purge'),
   ],
 ];
+const faqEndpoints: [Method, string, string[]][] = [
+  ['post', '/workspace/faq-categories', ['faq_category.create']],
+  ['get', '/workspace/faq-categories', ['faq_category.read']],
+  ['get', '/workspace/faq-categories/trash', ['faq_category.trash.read']],
+  ['get', '/workspace/faq-categories/:id', ['faq_category.read']],
+  ['patch', '/workspace/faq-categories/reorder', ['faq_category.reorder']],
+  ['patch', '/workspace/faq-categories/:id', ['faq_category.update']],
+  ['post', '/workspace/faq-categories/:id/publish', ['faq_category.publish']],
+  ['post', '/workspace/faq-categories/:id/unpublish', ['faq_category.publish']],
+  ['delete', '/workspace/faq-categories/bulk', ['faq_category.delete']],
+  ['post', '/workspace/faq-categories/bulk-restore', ['faq_category.restore']],
+  ['delete', '/workspace/faq-categories/bulk-purge', ['faq_category.purge']],
+  ['post', '/workspace/faqs', ['faq.create']],
+  ['get', '/workspace/faqs', ['faq.read.own', 'faq.read.all']],
+  [
+    'get',
+    '/workspace/faqs/trash',
+    ['faq.trash.read.own', 'faq.trash.read.all'],
+  ],
+  [
+    'get',
+    '/workspace/faqs/hidden',
+    ['faq.trash.read.own', 'faq.trash.read.all'],
+  ],
+  ['get', '/workspace/faqs/:id', ['faq.read.own', 'faq.read.all']],
+  ['patch', '/workspace/faqs/:id', ['faq.update.own', 'faq.update.all']],
+  ['post', '/workspace/faqs/:id/move', ['faq.move.own', 'faq.move.all']],
+  ['patch', '/workspace/faqs/:id/owner', ['faq.change_owner']],
+  ['post', '/workspace/faqs/:id/publish', ['faq.publish']],
+  ['post', '/workspace/faqs/:id/unpublish', ['faq.publish']],
+  ['delete', '/workspace/faqs/bulk', ['faq.delete.own', 'faq.delete.all']],
+  [
+    'post',
+    '/workspace/faqs/bulk-restore',
+    ['faq.restore.own', 'faq.restore.all'],
+  ],
+  ['delete', '/workspace/faqs/bulk-purge', ['faq.purge.own', 'faq.purge.all']],
+];
 const realEndpoints: [Method, string, string[]][] = [
   ...articleEndpoints,
+  ...faqEndpoints,
   ...[...categoryEndpoints, ...sectionEndpoints].map(
     ([method, path, code]): [Method, string, string[]] => [
       method,
@@ -247,6 +286,8 @@ describe('Workspace stub endpoints', () => {
       articles: 'Articles',
       categories: 'Categories',
       sections: 'Sections',
+      'faq-categories': 'FAQ categories',
+      faqs: 'FAQs',
       media: 'Media',
       reviews: 'Reviews',
       chatbot: 'Chatbot',
@@ -254,7 +295,13 @@ describe('Workspace stub endpoints', () => {
     };
     for (const [path, item] of Object.entries(paths)) {
       const group = path.split('/')[2];
-      const prefix = ['articles', 'categories', 'sections'].includes(group)
+      const prefix = [
+        'articles',
+        'categories',
+        'sections',
+        'faq-categories',
+        'faqs',
+      ].includes(group)
         ? 'Workspace'
         : 'Workspace (stub)';
       for (const operation of Object.values(item))

@@ -104,14 +104,22 @@ Hệ thống MUST cho sửa từng phần `name`, `slug`, `description`, `icon` 
 - **THEN** API trả 409
 
 ### Requirement: Xem chi tiết category
-Hệ thống MUST trả chi tiết một category chưa xóa của tenant.
+Hệ thống MUST trả chi tiết một category chưa xóa của tenant, kèm `sectionCount` là số section chưa xóa và `articleCount` là số article chưa xóa nằm trong section chưa xóa, của mọi chủ sở hữu.
+
+#### Scenario: Đếm section và article
+- **WHEN** category có một section đang dùng chứa hai article chưa xóa và một article `DELETED`, cùng một section `DELETED` chứa một article
+- **THEN** `sectionCount` là 1 và `articleCount` là 2
 
 #### Scenario: Xem category trong thùng rác bằng ID
 - **WHEN** user xem chi tiết một category `DELETED`
 - **THEN** API trả 404
 
 ### Requirement: Danh sách category có phân trang
-Danh sách MUST phân trang bằng `page` (mặc định 1) và `items_per_page` (mặc định 10, từ 1 đến 100), trả `items` và `pagination` gồm `page`, `limit`, `total`, `totalPages`, `hasPrevious`, `hasNext`. Danh sách MUST chỉ gồm `PUBLIC` và `PRIVATE`, xếp theo lần cập nhật mới nhất, cùng thời điểm thì theo thứ tự hiển thị.
+Danh sách MUST phân trang bằng `page` (mặc định 1) và `items_per_page` (mặc định 10, từ 1 đến 100), trả `items` và `pagination` gồm `page`, `limit`, `total`, `totalPages`, `hasPrevious`, `hasNext`. Danh sách MUST chỉ gồm `PUBLIC` và `PRIVATE`, xếp theo lần cập nhật mới nhất, cùng thời điểm thì theo thứ tự hiển thị. Mỗi item MUST có `sectionCount` là số section chưa xóa của category.
+
+#### Scenario: Category chưa có section
+- **WHEN** category không có section nào, hoặc chỉ có section `DELETED`
+- **THEN** `sectionCount` là 0
 
 #### Scenario: Lọc theo status
 - **WHEN** user gọi với `status=PUBLIC`

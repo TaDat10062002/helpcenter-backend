@@ -106,12 +106,12 @@ export class SectionsController {
   @ApiOperation({
     summary: 'List PUBLIC and PRIVATE sections (section.read)',
     description:
-      'Most recently changed first. Sections of a deleted category are left out.',
+      'Most recently changed first. Sections of a deleted category are left out. articleCount is the number of articles that are not deleted, whoever owns them.',
   })
   @ApiOkResponse({
     description: 'Items and pagination metadata.',
     content: response('Sections retrieved successfully', {
-      items: [sectionExample],
+      items: [{ ...sectionExample, articleCount: 3 }],
       pagination,
     }),
   })
@@ -243,10 +243,17 @@ export class SectionsController {
 
   @Get(':id')
   @RequirePermissions('section.read')
-  @ApiOperation({ summary: 'Get a section (section.read)' })
+  @ApiOperation({
+    summary: 'Get a section (section.read)',
+    description:
+      'articleCount is the number of articles that are not deleted, whoever owns them.',
+  })
   @ApiOkResponse({
     description: 'Section details.',
-    content: response('Section retrieved successfully', sectionExample),
+    content: response('Section retrieved successfully', {
+      ...sectionExample,
+      articleCount: 3,
+    }),
   })
   @ApiNotFoundResponse({
     description: 'Section not found, deleted or in a deleted category.',

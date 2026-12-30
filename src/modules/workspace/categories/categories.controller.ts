@@ -106,12 +106,13 @@ export class CategoriesController {
   @RequirePermissions('category.read')
   @ApiOperation({
     summary: 'List PUBLIC and PRIVATE categories (category.read)',
-    description: 'Most recently changed first.',
+    description:
+      'Most recently changed first. sectionCount is the number of sections that are not deleted.',
   })
   @ApiOkResponse({
     description: 'Items and pagination metadata.',
     content: response('Categories retrieved successfully', {
-      items: [categoryExample],
+      items: [{ ...categoryExample, sectionCount: 3 }],
       pagination,
     }),
   })
@@ -148,10 +149,18 @@ export class CategoriesController {
 
   @Get(':id')
   @RequirePermissions('category.read')
-  @ApiOperation({ summary: 'Get a category (category.read)' })
+  @ApiOperation({
+    summary: 'Get a category (category.read)',
+    description:
+      'sectionCount and articleCount leave out what is deleted; articleCount also leaves out articles of deleted sections, and counts every owner.',
+  })
   @ApiOkResponse({
     description: 'Category details.',
-    content: response('Category retrieved successfully', categoryExample),
+    content: response('Category retrieved successfully', {
+      ...categoryExample,
+      sectionCount: 3,
+      articleCount: 12,
+    }),
   })
   @ApiNotFoundResponse({ description: 'Category not found or deleted.' })
   @ResponseMessage('Category retrieved successfully')

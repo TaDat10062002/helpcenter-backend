@@ -108,11 +108,30 @@ export class CategoriesService {
         'Category not found.',
         404,
       );
-    return this.detail(row);
+    const [sections, articleCount] = await Promise.all([
+      this.repository.countSections(tenantId, [id]),
+      this.repository.countArticles(tenantId, id),
+    ]);
+    return {
+      ...this.detail(row),
+      sectionCount: sections.get(id) ?? 0,
+      articleCount,
+    };
   }
 
-  list(scope: CategoryScope, query: ListCategoriesQueryDto) {
-    return this.page(scope, query, query.status);
+  async list(scope: CategoryScope, query: ListCategoriesQueryDto) {
+    const result = await this.page(scope, query, query.status);
+    const counts = await this.repository.countSections(
+      scope.tenantId,
+      result.items.map((item) => item.id),
+    );
+    return {
+      ...result,
+      items: result.items.map((item) => ({
+        ...item,
+        sectionCount: counts.get(item.id) ?? 0,
+      })),
+    };
   }
 
   listTrash(scope: CategoryScope, query: ListTrashedCategoriesQueryDto) {

@@ -109,6 +109,20 @@ export class SectionsRepository {
     ]);
   }
 
+  // Counts what the article list shows: articles that are not deleted.
+  async countArticles(tenantId: string, sectionIds: string[]) {
+    const rows = await this.prisma.articles.groupBy({
+      by: ['section_id'],
+      where: {
+        tenant_id: tenantId,
+        section_id: { in: sectionIds },
+        status: { not: 'DELETED' },
+      },
+      _count: { _all: true },
+    });
+    return new Map(rows.map((row) => [row.section_id, row._count._all]));
+  }
+
   create(
     tenantId: string,
     data: Omit<Prisma.sectionsUncheckedCreateInput, 'tenant_id'>,

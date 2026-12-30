@@ -826,6 +826,50 @@ suite('Articles against PostgreSQL', () => {
     60_000,
   );
 
+  it('counts sections per category and articles per section', async () => {
+    const { categoryId, sectionId } = await place();
+    const emptyCategory = await category();
+    const emptySection = await section(categoryId);
+    const trashedSection = await section(categoryId);
+    const published = await made(sectionId, text('Đếm'));
+    await publish(published.id, 1).expect(200);
+    as(bob);
+    await made(sectionId, text('Đếm'));
+    await trash((await made(sectionId, text('Đếm'))).id);
+    await made(trashedSection, text('Đếm'));
+    await bulk('delete', 'sections/bulk', [trashedSection]).expect(200);
+
+    as(bob, [...all, 'category.read', 'section.read']);
+    const list = async (path: string) =>
+      (await http().get(`/workspace/${path}`).expect(200)).body.data.items;
+    const categories = await list('categories?items_per_page=100');
+    const sectionCount = (id: string) =>
+      categories.find((item: { id: string }) => item.id === id).sectionCount;
+    expect(sectionCount(categoryId)).toBe(2);
+    expect(sectionCount(emptyCategory)).toBe(0);
+    const detail = await http()
+      .get(`/workspace/categories/${categoryId}`)
+      .expect(200);
+    expect(detail.body.data).toMatchObject({
+      sectionCount: 2,
+      articleCount: 2,
+    });
+    const sectionDetail = await http()
+      .get(`/workspace/sections/${sectionId}`)
+      .expect(200);
+    expect(sectionDetail.body.data.articleCount).toBe(2);
+    const sections = await list(`sections?categoryId=${categoryId}`);
+    expect(
+      Object.fromEntries(
+        sections.map((item: { id: string; articleCount: number }) => [
+          item.id,
+          item.articleCount,
+        ]),
+      ),
+    ).toEqual({ [sectionId]: 2, [emptySection]: 0 });
+    as(alice);
+  });
+
   it('lists and purges articles hidden by a deleted parent', async () => {
     const one = await place();
     const two = await place();

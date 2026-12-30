@@ -75,6 +75,32 @@ export class CategoriesRepository {
     ]);
   }
 
+  // Counts what the section list shows: sections that are not deleted.
+  async countSections(tenantId: string, categoryIds: string[]) {
+    const rows = await this.prisma.sections.groupBy({
+      by: ['category_id'],
+      where: {
+        tenant_id: tenantId,
+        category_id: { in: categoryIds },
+        status: { not: 'DELETED' },
+      },
+      _count: { _all: true },
+    });
+    return new Map(rows.map((row) => [row.category_id, row._count._all]));
+  }
+
+  // Counts what the article list shows: articles that are not deleted, in sections that are not deleted.
+  countArticles(tenantId: string, categoryId: string) {
+    return this.prisma.articles.count({
+      where: {
+        tenant_id: tenantId,
+        category_id: categoryId,
+        status: { not: 'DELETED' },
+        section: { status: { not: 'DELETED' } },
+      },
+    });
+  }
+
   create(
     tenantId: string,
     data: Omit<Prisma.categoriesUncheckedCreateInput, 'tenant_id' | 'position'>,

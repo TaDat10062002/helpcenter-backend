@@ -133,7 +133,7 @@ Hệ thống MUST cho sửa từng phần `name`, `slug`, `description` và `sta
 
 ### Requirement: Xem chi tiết section
 
-Hệ thống MUST trả chi tiết một section chưa xóa, có category cha chưa xóa, của tenant, gồm `category` với `id`, `name`, `status`, cùng `createdBy`, `updatedBy`, `deletedBy`.
+Hệ thống MUST trả chi tiết một section chưa xóa, có category cha chưa xóa, của tenant, gồm `category` với `id`, `name`, `status`, cùng `createdBy`, `updatedBy`, `deletedBy` và `articleCount` là số article chưa xóa của section, của mọi chủ sở hữu.
 
 #### Scenario: Xem section đang dùng
 
@@ -157,7 +157,12 @@ Hệ thống MUST trả chi tiết một section chưa xóa, có category cha ch
 
 ### Requirement: Danh sách section có phân trang
 
-Danh sách MUST phân trang bằng `page` (mặc định 1) và `items_per_page` (mặc định 10, từ 1 đến 100), trả `items` và `pagination` gồm `page`, `limit`, `total`, `totalPages`, `hasPrevious`, `hasNext`. Danh sách MUST chỉ gồm section `PUBLIC` và `PRIVATE` có category cha chưa xóa, xếp theo lần cập nhật mới nhất. Mỗi item MUST có `category` gồm `id`, `name`, `status`.
+Danh sách MUST phân trang bằng `page` (mặc định 1) và `items_per_page` (mặc định 10, từ 1 đến 100), trả `items` và `pagination` gồm `page`, `limit`, `total`, `totalPages`, `hasPrevious`, `hasNext`. Danh sách MUST chỉ gồm section `PUBLIC` và `PRIVATE` có category cha chưa xóa, xếp theo lần cập nhật mới nhất. Mỗi item MUST có `category` gồm `id`, `name`, `status` và `articleCount` là số article chưa xóa của section, của mọi chủ sở hữu.
+
+#### Scenario: Đếm article
+
+- **WHEN** section có một article `PUBLISHED`, một article `PRIVATE` và một article `DELETED`
+- **THEN** `articleCount` là 2
 
 #### Scenario: Lọc theo status
 

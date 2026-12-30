@@ -123,11 +123,23 @@ export class SectionsService {
     const row = await this.repository.findById(tenantId, id);
     if (!row || row.status === 'DELETED' || row.category.status === 'DELETED')
       throw sectionError(SectionErrorCode.NOT_FOUND, 'Section not found.', 404);
-    return this.detail(row);
+    const counts = await this.repository.countArticles(tenantId, [id]);
+    return { ...this.detail(row), articleCount: counts.get(id) ?? 0 };
   }
 
-  list(scope: SectionScope, query: ListSectionsQueryDto) {
-    return this.page(scope, query, query.status);
+  async list(scope: SectionScope, query: ListSectionsQueryDto) {
+    const result = await this.page(scope, query, query.status);
+    const counts = await this.repository.countArticles(
+      scope.tenantId,
+      result.items.map((item) => item.id),
+    );
+    return {
+      ...result,
+      items: result.items.map((item) => ({
+        ...item,
+        articleCount: counts.get(item.id) ?? 0,
+      })),
+    };
   }
 
   listTrash(scope: SectionScope, query: ListTrashedSectionsQueryDto) {
