@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ArticlesModule } from './articles/articles.module.js';
 import { CategoriesModule } from './categories/categories.module.js';
+import { DashboardModule } from './dashboard/dashboard.module.js';
 import { FaqCategoriesModule } from './faq-categories/faq-categories.module.js';
 import { FaqsModule } from './faqs/faqs.module.js';
 import { SectionsModule } from './sections/sections.module.js';
@@ -11,6 +12,7 @@ import { TenantSettingsModule } from './tenant-settings/tenant-settings.module.j
 
 @Module({
   imports: [
+    DashboardModule,
     ArticlesModule,
     CategoriesModule,
     SectionsModule,

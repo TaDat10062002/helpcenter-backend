@@ -185,6 +185,7 @@ const faqEndpoints: [Method, string, string[]][] = [
   ['delete', '/workspace/faqs/bulk-purge', ['faq.purge.own', 'faq.purge.all']],
 ];
 const realEndpoints: [Method, string, string[]][] = [
+  ['get', '/workspace/dashboard/stats', ['dashboard.read']],
   ...articleEndpoints,
   ...faqEndpoints,
   ...[...categoryEndpoints, ...sectionEndpoints].map(
@@ -283,6 +284,7 @@ describe('Workspace stub endpoints', () => {
     );
     expect(operations).toHaveLength(endpoints.length + realEndpoints.length);
     const labels: Record<string, string> = {
+      dashboard: 'Dashboard',
       articles: 'Articles',
       categories: 'Categories',
       sections: 'Sections',
@@ -296,6 +298,7 @@ describe('Workspace stub endpoints', () => {
     for (const [path, item] of Object.entries(paths)) {
       const group = path.split('/')[2];
       const prefix = [
+        'dashboard',
         'articles',
         'categories',
         'sections',

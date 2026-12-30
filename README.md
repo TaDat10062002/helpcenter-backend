@@ -20,6 +20,18 @@ Khai báo yêu cầu ở endpoint mới bằng decorator trong `src/modules/auth
 
 Endpoint theo mã quyền luôn từ chối tài khoản không thuộc tenant (kể cả SUPERADMIN). Guard không kiểm tra cấp bản ghi (tenant của resource, chủ sở hữu); service của module phải tự làm. Gắn `@ApiAuthorizationResponses()` để Swagger mô tả 401/403/503. Mã lỗi: [auth/docs/ERROR_CODES.md](src/modules/auth/docs/ERROR_CODES.md).
 
+### Tổng quan `workspace/dashboard`
+
+Đường dẫn có tiền tố `/api/v1/workspace/dashboard`. `GET /stats` trả `{ totalUsers, totalArticles, totalRoles, totalFaqs }` của tenant đang đăng nhập. Mọi user có quyền đều thấy tổng của cả tenant, không xét `.own` hay `.all`.
+
+| Method + path | Mã quyền |
+| --- | --- |
+| `GET /stats` | `dashboard.read` |
+
+- `totalUsers`: user `ACTIVE`, `INACTIVE` và `RETAINED`, kể cả ADMIN, như cách tính hạn mức user của gói. Số này lớn hơn tổng ở danh sách user vì danh sách đó ẩn ADMIN.
+- `totalArticles`, `totalFaqs`: không tính mục đã xóa hoặc bị ẩn do section, category hay danh mục FAQ đã xóa.
+- `totalRoles`: chỉ role riêng của tenant, không tính role hệ thống.
+
 ### Bài viết `workspace/articles`
 
 Đường dẫn có tiền tố `/api/v1/workspace/articles`. Với quyền `.own`, bài của người khác được coi như không tồn tại. `content` là Markdown, tối đa 1 MB; danh sách và các thao tác ghi không trả `content`. Mã lỗi: [articles/docs/ERROR_CODES.md](src/modules/workspace/articles/docs/ERROR_CODES.md).
