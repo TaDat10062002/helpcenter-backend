@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
+import { detectImageExtension } from '../../../common/utils/image-type.js';
 import { StorageService } from '../../../infrastructure/storage/storage.service.js';
 import { AuthErrorCode } from '../errors/auth-errors.js';
 
@@ -19,21 +20,6 @@ export interface UploadedAvatar {
   buffer: Buffer;
   size: number;
   mimetype: string;
-}
-
-// Content is checked by magic bytes, not by the client-supplied MIME type.
-function detectExtension(buffer: Buffer): 'png' | 'jpg' | null {
-  if (
-    buffer.length >= 8 &&
-    buffer.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))
-  )
-    return 'png';
-  if (
-    buffer.length >= 3 &&
-    buffer.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex'))
-  )
-    return 'jpg';
-  return null;
 }
 
 /** Object path: tenants/{tenantId}/users/{userId}/{uuid}.{ext}; platform accounts use platform/users/... */
@@ -74,7 +60,7 @@ export class AvatarService {
         message: 'Avatar must be 1MB or smaller',
       });
     }
-    const ext = detectExtension(file.buffer);
+    const ext = detectImageExtension(file.buffer);
     const allowed = ['image/jpeg', 'image/png'].includes(file.mimetype);
     if (!ext || !allowed) {
       throw new BadRequestException({

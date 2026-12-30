@@ -74,4 +74,23 @@ export class StorageService {
       this.logger.warn(`Could not remove ${bucket}/${path}: ${error.message}`);
     }
   }
+
+  /** Removes objects in one call and throws when it fails. Objects that no longer exist are ignored. */
+  async removeAll(bucket: string, paths: string[]): Promise<void> {
+    const { error } = await this.supabase.storage.from(bucket).remove(paths);
+    if (error) {
+      this.logger.error(
+        `Could not remove from ${bucket}: ${paths.join(', ')}: ${error.message}`,
+      );
+      throw new ServiceUnavailableException({
+        code: 'STORAGE_UNAVAILABLE',
+        message: 'Storage is unavailable',
+      });
+    }
+  }
+
+  /** Link to an object of a public bucket. Does not check that the object exists. */
+  publicUrl(bucket: string, path: string): string {
+    return this.supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+  }
 }

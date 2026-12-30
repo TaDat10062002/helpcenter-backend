@@ -20,6 +20,7 @@
     "superadmin:create": "node --env-file=.env scripts/create-superadmin.mjs",
     "redis:flush": "node --env-file=.env scripts/flush-redis.mjs",
     "storage:create-avatar-bucket": "node --env-file=.env scripts/create-avatar-bucket.mjs",
+    "storage:create-media-bucket": "node --env-file=.env scripts/create-media-bucket.mjs",
     "users:seed": "node --env-file=.env scripts/seed-users.mjs",
     "articles:seed": "node --env-file=.env scripts/seed-articles.mjs",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",

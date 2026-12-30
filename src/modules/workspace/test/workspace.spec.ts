@@ -14,15 +14,6 @@ type Method = 'get' | 'post' | 'patch' | 'delete';
 const id = '11111111-1111-4111-8111-111111111111';
 
 const endpoints: [Method, string, string, string[]][] = [
-  ['post', '/workspace/media', 'media.upload', ['media.upload']],
-  ['get', '/workspace/media', 'media.read', ['media.read']],
-  ['patch', '/workspace/media/:id', 'media.update', ['media.update']],
-  [
-    'delete',
-    '/workspace/media/:id',
-    'media.delete',
-    ['media.delete.own', 'media.delete.all'],
-  ],
   [
     'get',
     '/workspace/reviews/queue',
@@ -90,7 +81,7 @@ const endpoints: [Method, string, string, string[]][] = [
     ['tenant_settings.update'],
   ],
 ];
-// Articles, categories and sections are real endpoints; only their protection is checked here.
+// The endpoints below are real; only their protection is checked here.
 const categoryEndpoints: [Method, string, string][] = [
   ['post', '/workspace/categories', 'category.create'],
   ['get', '/workspace/categories', 'category.read'],
@@ -184,10 +175,22 @@ const faqEndpoints: [Method, string, string[]][] = [
   ],
   ['delete', '/workspace/faqs/bulk-purge', ['faq.purge.own', 'faq.purge.all']],
 ];
+const mediaEndpoints: [Method, string, string[]][] = [
+  ['post', '/workspace/media/folders', ['media.folder.create']],
+  ['get', '/workspace/media/folders', ['media.read']],
+  ['get', '/workspace/media/folders/:id', ['media.read']],
+  ['patch', '/workspace/media/folders/:id', ['media.folder.update']],
+  ['delete', '/workspace/media/folders/:id', ['media.folder.purge']],
+  ['post', '/workspace/media/folders/:id/images', ['media.upload']],
+  ['get', '/workspace/media/folders/:id/images', ['media.read']],
+  ['patch', '/workspace/media/folders/:id/images/:imageId', ['media.update']],
+  ['delete', '/workspace/media/folders/:id/images/bulk', ['media.delete']],
+];
 const realEndpoints: [Method, string, string[]][] = [
   ['get', '/workspace/dashboard/stats', ['dashboard.read']],
   ...articleEndpoints,
   ...faqEndpoints,
+  ...mediaEndpoints,
   ...[...categoryEndpoints, ...sectionEndpoints].map(
     ([method, path, code]): [Method, string, string[]] => [
       method,
@@ -208,7 +211,7 @@ describe('Workspace stub endpoints', () => {
   const resolveIdentity = vi.fn();
   const call = (method: Method, path: string) =>
     request(app.getHttpServer())[method](
-      path.replace(':id', id).replace(':version', '1'),
+      path.replace(':id', id).replace(':imageId', id).replace(':version', '1'),
     );
   const signedIn = (method: Method, path: string) =>
     call(method, path).set('x-session', '1');
@@ -274,6 +277,12 @@ describe('Workspace stub endpoints', () => {
     }
   });
 
+  it('no longer serves the media stub routes', async () => {
+    resolveIdentity.mockResolvedValue(testIdentity('EDITOR', 't', allCodes));
+    await signedIn('get', '/workspace/media').expect(404);
+    await signedIn('delete', '/workspace/media/:id').expect(404);
+  });
+
   it('documents every route with its tag and guard responses', () => {
     const { paths } = SwaggerModule.createDocument(
       app,
@@ -304,6 +313,7 @@ describe('Workspace stub endpoints', () => {
         'sections',
         'faq-categories',
         'faqs',
+        'media',
       ].includes(group)
         ? 'Workspace'
         : 'Workspace (stub)';

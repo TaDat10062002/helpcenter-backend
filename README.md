@@ -84,6 +84,29 @@ Với quyền `.own`, FAQ của người khác được coi như không tồn t�
 | `PATCH /:id/owner` | `faq.change_owner` |
 | `POST /:id/publish`, `POST /:id/unpublish` | `faq.publish` |
 
+### Media `workspace/media/folders`
+
+Ảnh nằm trong thư mục, dùng chung cho cả tenant và không có thùng rác. Tên thư mục không trùng trong tenant, tên ảnh không trùng trong thư mục (không phân biệt hoa thường). Mã lỗi: [media/docs/ERROR_CODES.md](src/modules/workspace/media/docs/ERROR_CODES.md).
+
+| Method + path | Mã quyền |
+| --- | --- |
+| `POST /` | `media.folder.create` |
+| `GET /`, `GET /:folderId` | `media.read` |
+| `PATCH /:folderId` | `media.folder.update` |
+| `DELETE /:folderId` | `media.folder.purge` |
+| `POST /:folderId/images` | `media.upload` |
+| `GET /:folderId/images` | `media.read` |
+| `PATCH /:folderId/images/:imageId` | `media.update` |
+| `DELETE /:folderId/images/bulk` | `media.delete` |
+
+- **Danh sách thư mục** phân trang theo `page`, `items_per_page`, tìm bằng `search`. **Danh sách ảnh** dùng `cursor`, `items_per_page` và `sort` (`date-desc` mặc định, `date-asc`, `name-asc`, `name-desc`); đổi `sort` thì bỏ cursor cũ.
+- **Tải ảnh:** `multipart/form-data`, mỗi request một tệp ở trường `file`, JPG/JPEG/PNG, tối đa 1 MB. Tên tệp là tên ảnh; đổi tên phải giữ đuôi.
+- **Xóa thư mục** chỉ được khi không còn ảnh, nếu còn trả 409.
+- **Xóa ảnh** (1–100 `selectedIds`) xóa tệp trên storage trước rồi mới xóa bản ghi. Storage lỗi thì trả 503 và giữ nguyên danh sách. API không kiểm tra ảnh có đang dùng trong bài viết hay không.
+- **Link ảnh là công khai:** ai có `url` cũng mở được mà không cần đăng nhập, nên không tải ảnh nhạy cảm. Ảnh đã xóa vẫn có thể còn trong cache của trình duyệt hoặc CDN.
+
+Tệp nằm trong bucket `MEDIA_BUCKET` (mặc định `helpcenter-media`), đường dẫn `{tenantId}/{folderId}/{uuid}.{png|jpg}`. Cấu hình `SUPABASE_URL`, `SUPABASE_SECRET_KEY` rồi chạy `npm run storage:create-media-bucket` một lần trước khi triển khai.
+
 ### Endpoint stub `workspace/`
 
 Chỉ để kiểm thử phân quyền: trả `{ action, requiredPermissions, stub: true }`, không đọc hay ghi database. Đường dẫn có tiền tố `/api/v1/workspace`.
@@ -101,10 +124,6 @@ Chỉ để kiểm thử phân quyền: trả `{ action, requiredPermissions, st
 | `PATCH /sections/:id` | `section.update` |
 | `DELETE /sections/:id` | `section.delete` |
 | `POST /sections/:id/restore` | `section.restore` |
-| `POST /media` | `media.upload` |
-| `GET /media` | `media.read` |
-| `PATCH /media/:id` | `media.update` |
-| `DELETE /media/:id` | `media.delete.own` \| `media.delete.all` |
 | `GET /reviews/queue` | `review.queue.read` |
 | `POST /reviews/articles/:id/submit` | `review.submit.own` \| `review.submit.all` |
 | `POST /reviews/:id/decision` | `review.decide` |
@@ -230,9 +249,9 @@ Mọi response JSON dùng `{ "success": boolean, "data": ..., "message": string 
 
 ### Danh mục quyền hệ thống cho giao diện tạo gói
 
-`GET /api/v1/system-permissions` chỉ cho tài khoản SUPERADMIN đang hoạt động với session hợp lệ gọi. API trả toàn bộ 93 quyền từ bảng `system_permissions`, theo thứ tự hiển thị, không có bộ lọc hoặc phân trang. Không có API tạo, sửa hoặc xóa danh mục. Thiếu session hoặc tài khoản không hoạt động trả 401; role khác SUPERADMIN trả 403.
+`GET /api/v1/system-permissions` chỉ cho tài khoản SUPERADMIN đang hoạt động với session hợp lệ gọi. API trả toàn bộ 95 quyền từ bảng `system_permissions`, theo thứ tự hiển thị, không có bộ lọc hoặc phân trang. Không có API tạo, sửa hoặc xóa danh mục. Thiếu session hoặc tài khoản không hoạt động trả 401; role khác SUPERADMIN trả 403.
 
-Sau khi xác minh tài khoản ở mỗi request, API đọc danh mục từ Redis. Cache miss sẽ đọc PostgreSQL rồi lưu kết quả dưới key `system-permissions:catalog:v10` trong 24 giờ. Giá trị Redis là JSON có dạng `{ "permissions": [...] }`, được xuống dòng và thụt lề để dễ kiểm tra; response API vẫn trả mảng quyền trong `data`. Khi sửa danh mục bằng migration, đổi phiên bản cache key hoặc chờ TTL hết để nhận dữ liệu mới.
+Sau khi xác minh tài khoản ở mỗi request, API đọc danh mục từ Redis. Cache miss sẽ đọc PostgreSQL rồi lưu kết quả dưới key `system-permissions:catalog:v12` trong 24 giờ. Giá trị Redis là JSON có dạng `{ "permissions": [...] }`, được xuống dòng và thụt lề để dễ kiểm tra; response API vẫn trả mảng quyền trong `data`. Khi sửa danh mục bằng migration, đổi phiên bản cache key hoặc chờ TTL hết để nhận dữ liệu mới.
 
 Mỗi phần tử của `data` có dạng `{ "code": "category.delete", "name": "Xóa mềm category", "description": "Mục quyền xóa mềm category", "groupCode": "category", "displayOrder": 80 }`. UI dùng `code` làm giá trị checkbox và `groupCode` để gom nhóm: `user`, `role`, `category`, `section`, `article`, `review`, `media`, `settings`, `chatbot`, `faq_category`, `faq`. Nhóm nội dung phản ánh cấu trúc `category → section → article` và `faq_category → faq`.
 
